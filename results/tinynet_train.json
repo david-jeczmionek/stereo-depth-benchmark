@@ -1,0 +1,15 @@
+{
+  "val_bad2": 31.797796516344125,
+  "iter": 2488,
+  "iters_run": 2488,
+  "train_minutes": 30.05102936824163,
+  "batch": 4,
+  "crop": [
+    256,
+    512
+  ],
+  "max_disp": 192,
+  "lr": 0.001,
+  "device": "mps",
+  "n_params": 271458
+}

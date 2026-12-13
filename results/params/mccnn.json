@@ -1,0 +1,21 @@
+{
+  "params": {
+    "P1": 0.64,
+    "P2": 10.24,
+    "paths": 8,
+    "tau": 5,
+    "q": 6,
+    "median": 3,
+    "lr_thresh": 1.0
+  },
+  "objective_mean_bad2_noc": 4.605702166442881,
+  "pairs": [
+    "Bicycle1",
+    "Couch",
+    "Storage",
+    "facade_1s",
+    "forest_1s",
+    "forest_2s"
+  ],
+  "n_configs": 87
+}

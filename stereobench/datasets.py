@@ -1,0 +1,187 @@
+"""Dataset loaders and the scene-level train / val / test split.
+
+All loaders return :class:`StereoPair` objects with grayscale float images,
+a ground-truth disparity map (``nan`` where unknown), the "all" mask (every
+pixel with ground truth) and the "non-occluded" mask.
+
+Split (no scene appears in two parts; image variants of one scene such as
+MotorcycleE or the ETH3D ``_1l``/``_1s`` pairs always stay together):
+
+* train: 10 Middlebury 2014 scenes not in MiddEval3 + ETH3D delivery_area, playground
+* val:   3 Middlebury 2014 scenes + ETH3D facade, forest
+* test:  all 15 MiddEval3 training pairs + ETH3D electro, terrace, terrains
+* KITTI 2015 (if present): all 200 training pairs, test only (cross-dataset).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from .io import parse_calib, read_gray, read_kitti_disparity, read_pfm
+
+MB2014_VAL = ["Bicycle1", "Couch", "Storage"]
+ETH3D_GROUPS = {
+    "train": ["delivery_area", "playground"],
+    "val": ["facade", "forest"],
+    "test": ["electro", "terrace", "terrains"],
+}
+ETH3D_NDISP = 64  # ETH3D calib files set ndisp = width; true max GT disparity is 61.3 px
+KITTI_NDISP = 192
+
+
+@dataclass
+class StereoPair:
+    name: str
+    dataset: str
+    group: str  # scene identity used for the split
+    left: np.ndarray
+    right: np.ndarray
+    gt: np.ndarray
+    mask_all: np.ndarray
+    mask_noc: np.ndarray
+    ndisp: int
+    calib: dict = field(default_factory=dict)
+    extra_right: dict = field(default_factory=dict)  # e.g. {"E": exposure-changed right image}
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.left.shape  # type: ignore[return-value]
+
+
+def _gt_and_masks(disp: np.ndarray, mask_png: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    fin = np.isfinite(disp)
+    mask_all = fin & (mask_png > 0)
+    mask_noc = fin & (mask_png == 255)
+    gt = np.where(mask_all, disp, np.nan).astype(np.float32)
+    return gt, mask_all, mask_noc
+
+
+def load_middlebury_dir(scene_dir: Path, dataset: str, group: str, extra: bool = False) -> StereoPair:
+    calib = parse_calib((scene_dir / "calib.txt").read_text())
+    disp = read_pfm(scene_dir / "disp0GT.pfm")
+    mask_png = cv2.imread(str(scene_dir / "mask0nocc.png"), cv2.IMREAD_GRAYSCALE)
+    gt, mask_all, mask_noc = _gt_and_masks(disp, mask_png)
+    extras = {}
+    if extra:
+        for tag in ("E", "L"):
+            p = scene_dir / f"im1{tag}.png"
+            if p.exists():
+                extras[tag] = read_gray(p)
+    return StereoPair(
+        name=scene_dir.name,
+        dataset=dataset,
+        group=group,
+        left=read_gray(scene_dir / "im0.png"),
+        right=read_gray(scene_dir / "im1.png"),
+        gt=gt,
+        mask_all=mask_all,
+        mask_noc=mask_noc,
+        ndisp=int(calib["ndisp"]),
+        calib=calib,
+        extra_right=extras,
+    )
+
+
+def _middeval3_group(name: str) -> str:
+    # MotorcycleE / PianoL / PlaytableP are the same scene as their base name.
+    return re.sub(r"(?<=[a-z])[ELP]$", "", name)
+
+
+def load_middeval3(data: Path) -> list[StereoPair]:
+    root = data / "middeval3" / "MiddEval3" / "trainingQ"
+    return [
+        load_middlebury_dir(d, "middeval3", _middeval3_group(d.name))
+        for d in sorted(root.iterdir())
+        if d.is_dir()
+    ]
+
+
+def load_mb2014q(data: Path, extra: bool = False) -> list[StereoPair]:
+    root = data / "mb2014Q"
+    return [load_middlebury_dir(d, "mb2014", d.name, extra) for d in sorted(root.iterdir()) if d.is_dir()]
+
+
+def eth3d_group(name: str) -> str:
+    """``delivery_area_1l`` -> ``delivery_area``: all views of one location."""
+    return re.sub(r"_\d+[ls]$", "", name)
+
+
+def load_eth3d(data: Path) -> list[StereoPair]:
+    root = data / "eth3d"
+    pairs = []
+    for d in sorted((root / "two_view_training").iterdir()):
+        if not d.is_dir():
+            continue
+        g = root / "two_view_training_gt" / d.name
+        calib = parse_calib((d / "calib.txt").read_text())
+        disp = read_pfm(g / "disp0GT.pfm")
+        mask_png = cv2.imread(str(g / "mask0nocc.png"), cv2.IMREAD_GRAYSCALE)
+        gt, mask_all, mask_noc = _gt_and_masks(disp, mask_png)
+        pairs.append(
+            StereoPair(
+                name=d.name,
+                dataset="eth3d",
+                group=eth3d_group(d.name),
+                left=read_gray(d / "im0.png"),
+                right=read_gray(d / "im1.png"),
+                gt=gt,
+                mask_all=mask_all,
+                mask_noc=mask_noc,
+                ndisp=ETH3D_NDISP,
+                calib=calib,
+            )
+        )
+    return pairs
+
+
+def load_kitti2015(data: Path) -> list[StereoPair]:
+    """KITTI 2015 training pairs (frame _10). ``disp_occ_0`` is "all", ``disp_noc_0`` "noc"."""
+    root = data / "kitti2015" / "training"
+    pairs = []
+    for p in sorted((root / "image_2").glob("*_10.png")):
+        d_all, v_all = read_kitti_disparity(root / "disp_occ_0" / p.name)
+        d_noc, v_noc = read_kitti_disparity(root / "disp_noc_0" / p.name)
+        pairs.append(
+            StereoPair(
+                name=p.stem,
+                dataset="kitti2015",
+                group=p.stem,
+                left=read_gray(p),
+                right=read_gray(root / "image_3" / p.name),
+                gt=np.where(v_all, d_all, np.nan).astype(np.float32),
+                mask_all=v_all,
+                mask_noc=v_noc & v_all,
+                ndisp=KITTI_NDISP,
+            )
+        )
+    return pairs
+
+
+def split_of(pair: StereoPair) -> str:
+    if pair.dataset == "middeval3" or pair.dataset == "kitti2015":
+        return "test"
+    if pair.dataset == "mb2014":
+        return "val" if pair.group in MB2014_VAL else "train"
+    for split, groups in ETH3D_GROUPS.items():
+        if pair.group in groups:
+            return split
+    raise KeyError(pair.name)
+
+
+def load_split(data: Path, split: str, extra: bool = False) -> list[StereoPair]:
+    """Load the pairs of one split ("train", "val", "test", "trainval" or "kitti")."""
+    if split == "kitti":
+        return load_kitti2015(data)
+    want = {"trainval": {"train", "val"}}.get(split, {split})
+    pairs: list[StereoPair] = []
+    if want & {"train", "val"}:
+        pairs += load_mb2014q(data, extra)
+    if "test" in want:
+        pairs += load_middeval3(data)
+    pairs += load_eth3d(data)
+    return [p for p in pairs if split_of(p) in want]

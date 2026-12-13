@@ -1,0 +1,43 @@
+{
+  "params": {
+    "P1": 24.0,
+    "P2": 160.0,
+    "paths": 8,
+    "tau": 15.0,
+    "q": 4,
+    "median": 3,
+    "lr_thresh": 1.0
+  },
+  "objective_mean_bad2_noc": 5.652607538946172,
+  "pairs": [
+    "Backpack",
+    "Bicycle1",
+    "Cable",
+    "Classroom1",
+    "Couch",
+    "Flowers",
+    "Mask",
+    "Shopvac",
+    "Sticks",
+    "Storage",
+    "Sword1",
+    "Sword2",
+    "Umbrella",
+    "delivery_area_1l",
+    "delivery_area_1s",
+    "delivery_area_2l",
+    "delivery_area_2s",
+    "delivery_area_3l",
+    "delivery_area_3s",
+    "facade_1s",
+    "forest_1s",
+    "forest_2s",
+    "playground_1l",
+    "playground_1s",
+    "playground_2l",
+    "playground_2s",
+    "playground_3l",
+    "playground_3s"
+  ],
+  "n_configs": 48
+}

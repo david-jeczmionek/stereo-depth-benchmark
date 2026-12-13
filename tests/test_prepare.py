@@ -1,0 +1,42 @@
+import numpy as np
+import pytest
+
+from stereobench.datasets import ETH3D_GROUPS, eth3d_group
+from stereobench.datasets import _middeval3_group as mb_group
+from stereobench.prepare import downsample_disparity, nonocc_full
+
+
+def test_downsample_disparity_median_and_holes():
+    d = np.full((4, 8), 40.0, np.float32)
+    d[:, 4:] = np.inf
+    d[0, 4:6] = 80.0  # 2 of 16 valid -> block stays a hole
+    d[0, 0] = 1000.0  # one outlier in the first block -> median ignores it
+    q = downsample_disparity(d, 4)
+    assert q.shape == (1, 2)
+    assert q[0, 0] == pytest.approx(10.0)  # 40 / 4
+    assert np.isinf(q[0, 1])
+
+
+def test_nonocc_full_flags_occluded_background():
+    # left: background d=2, foreground d=5 at x in [6, 10); right GT consistent
+    W = 16
+    d0 = np.full((1, W), 2.0, np.float32)
+    d0[0, 6:10] = 5.0
+    d1 = np.full((1, W), 2.0, np.float32)
+    d1[0, 1:5] = 5.0  # foreground seen at x - 5 in the right view
+    vis = nonocc_full(d0, d1)
+    # background left pixels with x - 2 in [1, 5) are covered by foreground in the right view
+    assert not vis[0, 3:6].any()
+    assert vis[0, 6:10].all()
+    assert not vis[0, :2].any()  # x - d < 0
+    assert vis[0, 10:].all()
+
+
+def test_scene_groups_keep_variants_together():
+    assert mb_group("MotorcycleE") == "Motorcycle"
+    assert mb_group("PianoL") == "Piano"
+    assert mb_group("PlaytableP") == "Playtable"
+    assert mb_group("Jadeplant") == "Jadeplant"
+    assert eth3d_group("delivery_area_1l") == eth3d_group("delivery_area_3s") == "delivery_area"
+    groups = [g for gs in ETH3D_GROUPS.values() for g in gs]
+    assert len(groups) == len(set(groups))  # no ETH3D location in two splits

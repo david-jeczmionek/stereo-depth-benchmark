@@ -1,0 +1,7 @@
+numpy>=1.26
+numba>=0.60
+opencv-python-headless>=4.9
+torch>=2.3
+matplotlib>=3.8
+py7zr>=0.21
+pytest>=8
