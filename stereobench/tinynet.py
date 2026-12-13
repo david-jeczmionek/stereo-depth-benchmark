@@ -1,18 +1,19 @@
 """A tiny end-to-end cost-volume network (StereoNet-style), trained from scratch.
 
 Second learned variant, to see how far a fully learned pipeline gets when it
-only sees the ~20 training pairs (no synthetic pre-training):
+only sees the 22 training pairs (no synthetic pre-training):
 
 1. shared feature tower, three stride-2 5x5 convolutions to 1/8 resolution
    plus residual blocks (Khamis et al., ECCV 2018);
-2. difference cost volume over D/8 disparity levels, filtered by four small
-   3D convolutions;
+2. difference cost volume over MAX_DISP/8 disparity levels, filtered by four
+   3x3x3 convolutions and a fifth one down to a single cost channel;
 3. soft-argmin over disparity, bilinear upsampling to full resolution;
 4. a dilated residual refinement guided by the left image.
 
-The loss is smooth-L1 on every pixel with ground truth (coarse and refined
-outputs). It is the same data split as MC-CNN: train scenes for fitting,
-val scenes for checkpoint selection, test scenes never seen.
+The loss is smooth-L1 on every pixel with ground truth below ``MAX_DISP``
+(coarse and refined outputs). It is the same data split as MC-CNN: train
+scenes for fitting, val scenes for checkpoint selection, test scenes never
+seen.
 """
 
 from __future__ import annotations
@@ -35,6 +36,11 @@ from .metrics import disparity_errors
 from .runtime import set_threads
 
 SCALE = 8
+# Disparity range (px) of training. Inference uses the same range on every
+# scene: the 3D convolutions zero-pad the disparity axis and the refinement
+# sees coarse / max_disp, so a different range at test time feeds the network
+# inputs it was never trained on.
+MAX_DISP = 192
 
 
 def _conv_bn(cin: int, cout: int, k: int = 3, stride: int = 1, dilation: int = 1) -> nn.Sequential:
@@ -137,12 +143,13 @@ def _pad_to(x: torch.Tensor, m: int = SCALE) -> tuple[torch.Tensor, int, int]:
 
 
 @torch.no_grad()
-def predict(net: TinyStereoNet, left: np.ndarray, right: np.ndarray, ndisp: int, device: torch.device) -> np.ndarray:
+def predict(net: TinyStereoNet, left: np.ndarray, right: np.ndarray, device: torch.device) -> np.ndarray:
+    """Refined disparity for a full image, always over the training range ``MAX_DISP``."""
     lt = torch.from_numpy(normalize_image(left))[None, None].to(device)
     rt = torch.from_numpy(normalize_image(right))[None, None].to(device)
     lt, H, W = _pad_to(lt)
     rt, _, _ = _pad_to(rt)
-    _, ref = net(lt, rt, ndisp)
+    _, ref = net(lt, rt, MAX_DISP)
     return ref[0, :H, :W].float().cpu().numpy()
 
 
@@ -193,7 +200,7 @@ class CropSampler:
 
 def val_bad2(net: TinyStereoNet, pairs: list[StereoPair], device: torch.device) -> float:
     net.eval()
-    v = float(np.mean([disparity_errors(predict(net, p.left, p.right, p.ndisp, device), p.gt, p.mask_noc)["bad2"] for p in pairs]))
+    v = float(np.mean([disparity_errors(predict(net, p.left, p.right, device), p.gt, p.mask_noc)["bad2"] for p in pairs]))
     net.train()
     return v
 
@@ -205,7 +212,6 @@ def train(
     iters: int = 3000,
     batch: int = 4,
     crop: tuple[int, int] = (256, 512),
-    max_disp: int = 192,
     lr: float = 1e-3,
     eval_every: int = 250,
     time_limit_min: float = 30.0,
@@ -230,9 +236,9 @@ def train(
         w.writerow(["iter", "train_loss", "val_bad2_noc", "lr", "elapsed_s"])
         for it in range(1, iters + 1):
             L, R, G = (t.to(device) for t in sampler.batch(batch))
-            valid = torch.isfinite(G) & (G < max_disp)
+            valid = torch.isfinite(G) & (G < MAX_DISP)
             gt = torch.where(valid, G, torch.zeros_like(G))
-            coarse, refined = net(L, R, max_disp)
+            coarse, refined = net(L, R, MAX_DISP)
             if valid.any():
                 loss = F.smooth_l1_loss(coarse[valid], gt[valid]) + F.smooth_l1_loss(refined[valid], gt[valid])
             else:
@@ -262,7 +268,7 @@ def train(
             "train_minutes": (time.time() - t0) / 60,
             "batch": batch,
             "crop": list(crop),
-            "max_disp": max_disp,
+            "max_disp": MAX_DISP,
             "lr": lr,
             "device": str(device),
             "n_params": sum(p.numel() for p in net.parameters()),

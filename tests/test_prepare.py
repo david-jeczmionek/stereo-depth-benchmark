@@ -1,9 +1,17 @@
 import numpy as np
 import pytest
 
-from stereobench.datasets import ETH3D_GROUPS, eth3d_group
+from stereobench.datasets import ETH3D_GROUPS, MB2014_VAL, eth3d_group
 from stereobench.datasets import _middeval3_group as mb_group
+from stereobench.download import MB2014_EXTRA_SCENES
 from stereobench.prepare import downsample_disparity, nonocc_full
+
+# The 15 MiddEval3 training pairs (all used as test pairs here). Ten of their
+# twelve scenes are also Middlebury 2014 scenes.
+MIDDEVAL3_TRAINING = [
+    "Adirondack", "ArtL", "Jadeplant", "Motorcycle", "MotorcycleE", "Piano", "PianoL", "Pipes",
+    "Playroom", "Playtable", "PlaytableP", "Recycle", "Shelves", "Teddy", "Vintage",
+]
 
 
 def test_downsample_disparity_median_and_holes():
@@ -40,3 +48,11 @@ def test_scene_groups_keep_variants_together():
     assert eth3d_group("delivery_area_1l") == eth3d_group("delivery_area_3s") == "delivery_area"
     groups = [g for gs in ETH3D_GROUPS.values() for g in gs]
     assert len(groups) == len(set(groups))  # no ETH3D location in two splits
+
+
+def test_no_middeval3_scene_in_training_or_validation():
+    """No 2014 scene used for training/validation is a MiddEval3 scene under any variant name."""
+    test_scenes = {mb_group(n) for n in MIDDEVAL3_TRAINING}
+    assert len(test_scenes) == 12
+    assert not test_scenes & {mb_group(s) for s in MB2014_EXTRA_SCENES}
+    assert set(MB2014_VAL) < set(MB2014_EXTRA_SCENES)

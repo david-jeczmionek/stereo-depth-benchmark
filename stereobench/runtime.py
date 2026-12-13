@@ -1,4 +1,4 @@
-"""Thread limits and timing helpers.
+"""Thread limits and GPU synchronisation for timing.
 
 Runtimes are only comparable if every method gets the same CPU budget, so
 numba, OpenCV and torch are all pinned to the same thread count (default 3,
@@ -8,8 +8,6 @@ override with ``STEREO_THREADS``).
 from __future__ import annotations
 
 import os
-import time
-from contextlib import contextmanager
 
 
 def n_threads() -> int:
@@ -41,12 +39,3 @@ def sync_device(device) -> None:
         torch.mps.synchronize()
     elif device is not None and device.type == "cuda":
         torch.cuda.synchronize()
-
-
-@contextmanager
-def timer(out: dict, key: str, device=None):
-    sync_device(device)
-    t0 = time.perf_counter()
-    yield
-    sync_device(device)
-    out[key] = time.perf_counter() - t0

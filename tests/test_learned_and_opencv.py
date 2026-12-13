@@ -80,3 +80,27 @@ def test_patch_sampler_positive_is_the_true_match():
 @pytest.mark.parametrize("n_layers", [4, 5])
 def test_mccnn_patch_size_follows_depth(n_layers):
     assert MCCNNFast(n_layers=n_layers).patch == 2 * n_layers + 1
+
+
+def test_conv3d_via_2d_matches_conv3d():
+    """The three-2D-convolution module is an exact 3x3x3 convolution with zero padding."""
+    from stereobench.tinynet import Conv3dVia2d
+
+    torch.manual_seed(0)
+    m = Conv3dVia2d(4, 5)
+    ref = torch.nn.Conv3d(4, 5, 3, padding=1)
+    with torch.no_grad():
+        ref.weight.copy_(torch.stack([t.weight for t in m.taps], dim=2))
+        ref.bias.copy_(m.taps[1].bias)
+    x = torch.randn(2, 4, 6, 7, 9)
+    assert torch.allclose(m(x), ref(x), atol=1e-5)
+
+
+def test_tinynet_predict_full_resolution_output():
+    from stereobench.tinynet import TinyStereoNet, predict
+
+    torch.manual_seed(0)
+    net = TinyStereoNet().eval()
+    left, right = shifted_pair(h=45, w=70, d=4)
+    disp = predict(net, left, right, torch.device("cpu"))
+    assert disp.shape == (45, 70) and np.isfinite(disp).all() and (disp >= 0).all()

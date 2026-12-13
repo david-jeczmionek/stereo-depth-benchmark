@@ -97,7 +97,7 @@ def build_methods(results: Path, weights_dir: Path, only: list[str] | None = Non
         from .tinynet import load_tinynet, predict
 
         net, device = load_tinynet(tiny_w)
-        methods.append(Method("tinynet", "TinyStereoNet (end-to-end)", lambda p: predict(net, p.left, p.right, p.ndisp, device), device=device))
+        methods.append(Method("tinynet", "TinyStereoNet (end-to-end)", lambda p: predict(net, p.left, p.right, device), device=device))
 
     if only:
         methods = [m for m in methods if m.key in only]

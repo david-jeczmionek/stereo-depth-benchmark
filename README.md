@@ -11,17 +11,17 @@ held-out pairs (all 15 MiddEval3 training pairs at quarter resolution and
 
 | method (test split) | Middlebury bad-2.0 noc | Middlebury D1 all | ETH3D bad-2.0 noc | ETH3D D1 all | EPE all, Mb / ETH3D (px) | runtime (ms / MP) |
 |---|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM, tuned | 13.49 | 16.27 | **8.09** | **6.08** | 3.08 / 1.99 | 393 |
-| Own census SGM, 8 paths | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 | 1703 |
-| MC-CNN cost + own SGM | **9.49** | **15.08** | 9.46 | 8.70 | 3.70 / 1.54 | 2822 |
-| TinyStereoNet (end-to-end) | 59.59 | 50.08 | 29.80 | 20.48 | 7.56 / 2.85 | 567 |
+| OpenCV SGBM, tuned | 13.49 | 16.27 | **8.09** | **6.08** | 3.08 / 1.99 | 302 |
+| Own census SGM, 8 paths | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 | 1019 |
+| MC-CNN cost + own SGM | **9.49** | **15.08** | 9.46 | 8.70 | 3.70 / 1.54 | 2236 |
+| TinyStereoNet (end-to-end) | 44.67 | 36.19 | 13.14 | 8.33 | 4.72 / 1.47 | 531 |
 
 Percentages of pixels, image-averaged; Middlebury errors are in
 quarter-resolution pixels. Runtime is the median over the 27 test pairs with
-3 CPU threads (MC-CNN features on the Apple M3 Pro GPU). Raw numbers:
-`results/test_summary.json`, `results/test_per_image.csv`. KITTI 2015 is
-supported (`make kitti`) but its numbers are not here: the data needs a
-registration, and they will be added when it is available.
+3 CPU threads (MC-CNN features and TinyStereoNet on the Apple M3 Pro GPU). Raw
+numbers: `results/test_summary.json`, `results/test_per_image.csv`. KITTI 2015
+is supported (`make kitti`) but was not run, because its download needs a
+registration.
 
 ![disparity maps and error maps, Middlebury](docs/images/examples_middlebury.png)
 
@@ -33,6 +33,9 @@ registration, and they will be added when it is available.
 
 ![training curves](docs/images/training_curves.png)
 
+The TinyStereoNet validation values in the right panel were logged with an
+older inference (see Limitations); the test numbers above are not affected.
+
 ## What the numbers say
 
 - **Aggregation does most of the work.** Census with winner-takes-all is
@@ -43,8 +46,9 @@ registration, and they will be added when it is available.
   against 25.6 % for census, and after the same SGM it is 9.5 % against
   11.2 %, lower on 13 of the 15 pairs. It also copes with the exposure and
   lighting variants: MotorcycleE 3.4 % (census SGM 3.9 %, OpenCV 6.2 %),
-  PianoL 17.5 % (21.9 %, 34.3 %). Pixel-pooled D1 on non-occluded pixels (KITTI devkit style) gives
-  the same order: 7.55 / 9.26 / 11.35 % for MC-CNN, census SGM, OpenCV.
+  PianoL 17.5 % (21.9 %, 34.3 %). Pixel-pooled D1 on non-occluded pixels
+  (KITTI devkit style) gives the same order: 7.55 / 9.26 / 11.35 % for
+  MC-CNN, census SGM, OpenCV.
 - **It does not help on ETH3D.** There the order flips: tuned OpenCV SGBM
   has the fewest outliers (8.1 %), then census SGM (8.9 %) and MC-CNN (9.5 %).
   The network saw only two ETH3D locations in training, and the worst cases
@@ -52,28 +56,34 @@ registration, and they will be added when it is available.
   OpenCV is at 2.8 % while census SGM and MC-CNN reach 20.6 % and 17.7 %.
   OpenCV's lower outlier rate comes with a higher EPE (1.99 vs 1.54 px on all
   pixels), so when it is wrong it is wrong by more.
-- **Large disparities.** Between 80 and 140 px (quarter resolution; mostly
-  Vintage and Jadeplant) OpenCV's bad-2.0 is 19-47 % per 10 px bin, own SGM
-  11-32 % and MC-CNN 14-24 %. These bins hold 4 % of the non-occluded
+- **Large disparities.** Between 80 and 140 px (quarter resolution; only
+  Vintage and Jadeplant reach them) OpenCV's bad-2.0 is 19-47 % per 10 px bin,
+  own SGM 10-32 % and MC-CNN 14-24 %. These bins hold 4 % of the non-occluded
   pixels, so they move the averages only a little.
 - **Occlusions and the left border.** On all pixels (occluded included)
-  the gap shrinks and OpenCV has the lowest Middlebury EPE (3.08 px vs
-  3.70-3.86). The error maps show why: own SGM leaves a strip of wrong values
-  at the left image border, where the true match lies outside the right image,
-  while OpenCV with left padding fills it more plausibly.
+  the gap shrinks and OpenCV has the lowest Middlebury EPE (3.08 px against
+  3.70-3.86 for the SGM variants). The error maps show why: own SGM leaves a
+  strip of wrong values at the left image border, where the true match lies
+  outside the right image, while OpenCV with left padding fills it more
+  plausibly.
 - **Parameter search.** The OpenCV-sample-like setting (block 5, P1 = 8 bs²,
   P2 = 32 bs²) was the best of 64 random settings; coordinate descent then
   found block 3, P2 = 48 bs², uniqueness 15, speckle window 200 (6.75 % vs
   7.34 % on train+val). On the test split this helps ETH3D (9.6 to 8.1 %) and
   hardly changes Middlebury (13.55 to 13.49 %).
-- **The end-to-end network fails with this little data.** After 30 minutes
-  (2,488 steps) on 22 pairs it is at 59.6 % on Middlebury and 29.8 % on
-  ETH3D: maps are over-smoothed, and above 80 px it is almost always wrong.
-  The learned *matching cost* is the part that pays off with 22 training pairs;
-  learning the whole pipeline needs far more data (or synthetic pre-training).
-- **Speed.** OpenCV is about 4x faster than own SGM (0.39 vs 1.7 s per
+- **The end-to-end network is the weakest, mainly on Middlebury.** After
+  30 minutes (2,488 steps) on 22 pairs it has 44.7 % bad-2.0 on Middlebury
+  (9.5-13.6 % for the SGM variants) and is wrong on 70-100 % of the pixels
+  in every 10 px bin above 80 px. On ETH3D, with small disparities, it is
+  closer: few gross errors (D1 all 8.3 %, between census SGM at 7.9 % and
+  MC-CNN at 8.7 %) and the lowest EPE on all pixels (1.47 px), but imprecise
+  maps, with 33.9 % of non-occluded pixels off by more than 1 px against
+  15-20 % for the SGM variants. With 22 training pairs the learned *matching
+  cost* pays off and the learned full pipeline does not; the usual remedy,
+  synthetic pre-training (Scene Flow), was not part of this study.
+- **Speed.** OpenCV is about 3x faster than own SGM (0.30 vs 1.0 s per
   megapixel, same 3 threads), which is expected from hand-written SIMD
-  against plain numba. The learned cost adds about 1.1 s/MP on top of SGM.
+  against plain numba. The learned cost adds about 1.2 s/MP on top of SGM.
 
 ### Full test results
 
@@ -81,44 +91,47 @@ Middlebury MiddEval3-Q (15 pairs):
 
 | method | bad-2.0 noc | bad-2.0 all | D1 noc | D1 all | bad-1.0 noc | EPE noc | EPE all | ms / MP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (untuned) | 13.55 | 19.32 | 11.30 | 16.44 | 18.00 | 2.21 | 3.30 | 454 |
-| OpenCV SGBM | 13.49 | 19.15 | 11.30 | 16.27 | 18.08 | 2.15 | 3.08 | 453 |
-| Census WTA | 25.61 | 31.25 | 22.56 | 27.93 | 31.58 | 4.06 | 5.35 | 253 |
-| Census SGM (4 paths) | 11.57 | 19.36 | 9.52 | 17.06 | 16.26 | 1.75 | 3.83 | 1078 |
-| Census SGM (8 paths) | 11.19 | 18.99 | 9.10 | 16.68 | 15.89 | 1.75 | 3.86 | 2047 |
-| MC-CNN WTA | 14.36 | 20.45 | 12.26 | 17.94 | 19.08 | 2.27 | 3.65 | 1712 |
-| MC-CNN + SGM | 9.49 | 17.24 | 7.52 | 15.08 | 14.12 | 1.55 | 3.70 | 3496 |
-| TinyStereoNet (end-to-end) | 59.59 | 61.91 | 47.46 | 50.08 | 76.40 | 7.16 | 7.56 | 650 |
+| OpenCV SGBM (untuned) | 13.55 | 19.32 | 11.30 | 16.44 | 18.00 | 2.21 | 3.30 | 353 |
+| OpenCV SGBM | 13.49 | 19.15 | 11.30 | 16.27 | 18.08 | 2.15 | 3.08 | 325 |
+| Census WTA | 25.61 | 31.25 | 22.56 | 27.93 | 31.58 | 4.06 | 5.35 | 176 |
+| Census SGM (4 paths) | 11.57 | 19.36 | 9.52 | 17.06 | 16.26 | 1.75 | 3.83 | 566 |
+| Census SGM (8 paths) | 11.19 | 18.99 | 9.10 | 16.68 | 15.89 | 1.75 | 3.86 | 1091 |
+| MC-CNN WTA | 14.36 | 20.45 | 12.26 | 17.94 | 19.08 | 2.27 | 3.65 | 1486 |
+| MC-CNN + SGM | 9.49 | 17.24 | 7.52 | 15.08 | 14.12 | 1.55 | 3.70 | 2360 |
+| TinyStereoNet (end-to-end) | 44.67 | 48.70 | 31.61 | 36.19 | 65.76 | 3.97 | 4.72 | 564 |
 
 ETH3D two-view (12 pairs):
 
 | method | bad-2.0 noc | bad-2.0 all | D1 noc | D1 all | bad-1.0 noc | EPE noc | EPE all | ms / MP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (untuned) | 9.62 | 9.83 | 8.27 | 8.44 | 15.02 | 2.78 | 2.83 | 363 |
-| OpenCV SGBM | 8.09 | 8.44 | 5.87 | 6.08 | 15.35 | 1.94 | 1.99 | 336 |
-| Census WTA | 38.83 | 39.31 | 34.40 | 34.89 | 48.06 | 4.71 | 4.91 | 206 |
-| Census SGM (4 paths) | 11.48 | 13.11 | 8.25 | 9.95 | 20.00 | 1.31 | 1.74 | 911 |
-| Census SGM (8 paths) | 8.87 | 10.59 | 6.12 | 7.90 | 16.98 | 1.09 | 1.54 | 1540 |
-| MC-CNN WTA | 26.72 | 27.32 | 24.06 | 24.65 | 32.63 | 3.74 | 3.95 | 1707 |
-| MC-CNN + SGM | 9.46 | 11.20 | 6.90 | 8.70 | 15.83 | 1.09 | 1.54 | 2760 |
-| TinyStereoNet (end-to-end) | 29.80 | 30.50 | 19.72 | 20.48 | 50.25 | 2.63 | 2.85 | 399 |
+| OpenCV SGBM (untuned) | 9.62 | 9.83 | 8.27 | 8.44 | 15.02 | 2.78 | 2.83 | 300 |
+| OpenCV SGBM | 8.09 | 8.44 | 5.87 | 6.08 | 15.35 | 1.94 | 1.99 | 269 |
+| Census WTA | 38.83 | 39.31 | 34.40 | 34.89 | 48.06 | 4.71 | 4.91 | 165 |
+| Census SGM (4 paths) | 11.48 | 13.11 | 8.25 | 9.95 | 20.00 | 1.31 | 1.74 | 559 |
+| Census SGM (8 paths) | 8.87 | 10.59 | 6.12 | 7.90 | 16.98 | 1.09 | 1.54 | 1009 |
+| MC-CNN WTA | 26.72 | 27.32 | 24.06 | 24.65 | 32.63 | 3.74 | 3.95 | 1409 |
+| MC-CNN + SGM | 9.46 | 11.20 | 6.90 | 8.70 | 15.83 | 1.09 | 1.54 | 2208 |
+| TinyStereoNet (end-to-end) | 13.14 | 14.17 | 7.26 | 8.33 | 33.92 | 1.28 | 1.47 | 503 |
 
 `all_test` in `results/test_summary.json` pools both datasets.
 
 
 ## Method
 
-All methods see the same grayscale image pair and the same disparity range
-(`ndisp` from the Middlebury calib files, 64 for ETH3D, 192 for KITTI), and all
-return a dense map: pixels rejected by a left-right check are filled per row
-with the smaller (background) neighbour, the rule of the KITTI devkit. So every
-method is scored on exactly the same pixels.
+All methods see the same grayscale image pair. The matching-cost methods
+search the scene's disparity range (`ndisp` from the Middlebury calib files,
+64 for ETH3D, 192 for KITTI); TinyStereoNet always uses the 192 px range it
+was trained with (see below), which covers every test ground-truth disparity
+(the largest is 161 px, in Vintage). All return a dense map: pixels that the
+SGM pipelines reject in their left-right check are filled per row with the
+smaller (background) neighbour, the rule of the KITTI devkit. So every method
+is scored on exactly the same pixels.
 
 **OpenCV StereoSGBM** (`stereobench/sgbm.py`). OpenCV 5.1 `StereoSGBM`. Both
 images are padded on the left by `numDisparities` columns before matching and
 the result is cropped again; without this OpenCV leaves the leftmost
-`numDisparities` columns empty. Parameters come from a search on the training
-scenes only (`stereobench/search.py`, all 112 evaluated settings in
+`numDisparities` columns empty. Parameters come from a search on the train
+and val scenes only (`stereobench/search.py`, all 112 evaluated settings in
 `results/search_sgbm.csv`): 64 random settings from a grid over block size,
 P1/P2, uniqueness ratio, speckle window, pre-filter cap, `disp12MaxDiff` and
 mode (5-path, 8-path, 3-way), then coordinate descent from the best one (one
@@ -150,13 +163,18 @@ cost, with its own P1 / P2 searched on the validation scenes only (the
 network has seen the training scenes, so their cost is optimistic).
 
 **Tiny end-to-end network** (`stereobench/tinynet.py`, StereoNet-style,
-271k parameters). Feature tower to 1/8 resolution, difference cost volume,
-four 3 x 3 x 3 convolutions (each implemented exactly as three 2D
-convolutions, because PyTorch `Conv3d` training was far slower on Apple MPS:
-17 s against 0.5 s per step in one rough comparison), soft-argmin,
+271k parameters). Feature tower to 1/8 resolution, difference cost volume
+over 24 levels (0-184 px), four 3 x 3 x 3 convolutions with batch norm and a
+fifth down to one cost channel (each implemented exactly as three 2D
+convolutions, checked against `Conv3d` in the tests, because PyTorch `Conv3d`
+training was much slower on Apple MPS in a quick trial), soft-argmin,
 bilinear upsampling and a dilated residual refinement guided by the left
-image. Smooth-L1 loss on all ground-truth pixels, 256 x 512 crops, batch 4,
-photometric jitter and vertical flips, same train / val split.
+image. Smooth-L1 loss on ground-truth pixels below 192 px, 256 x 512 crops,
+batch 4, photometric jitter, the `im1E` / `im1L` variants and vertical flips,
+same train / val split. At test time the network runs with the same 192 px
+range on every scene: its 3D convolutions zero-pad the disparity axis and the
+refinement input is the coarse disparity divided by that range, so a
+per-scene range would give it inputs it never saw in training.
 
 **Metrics** (`stereobench/metrics.py`). Errors are absolute disparity errors
 in pixels at the evaluated resolution (quarter resolution for Middlebury, so
@@ -187,16 +205,20 @@ at 40 m about 4.6 m too far.
 
 | part | Middlebury | ETH3D two-view | pairs |
 |---|---|---|---|
-| train (fit networks) | 10 Middlebury 2014 scenes that are not in MiddEval3, downsampled to quarter resolution | `delivery_area`, `playground` | 22 |
-| val (tune learned SGM, pick checkpoints) | Bicycle1, Couch, Storage (2014, quarter res.) | `facade`, `forest` | 6 |
+| train (fit networks; classical searches) | 10 Middlebury 2014 scenes that are not in MiddEval3, downsampled to quarter resolution | `delivery_area`, `playground` | 22 |
+| val (pick checkpoints; all searches) | Bicycle1, Couch, Storage (2014, quarter res.) | `facade`, `forest` | 6 |
 | test (never used for any choice) | all 15 MiddEval3 training pairs, quarter resolution (MiddEval3-Q) | `electro`, `terrace`, `terrains` | 27 |
 | KITTI 2015 (if supplied) | | | 200 (cross-dataset, test only) |
 
 The split is by scene: the MiddEval3 variants of one scene (Motorcycle and
 MotorcycleE, Piano and PianoL, Playtable and PlaytableP) and all views of one
 ETH3D location (for example `delivery_area_1l` ... `_3s`) stay in one part.
-Using the 13 extra 2014 scenes for training keeps every MiddEval3 training
-pair available as a test pair. The 2014 scenes only exist at full resolution;
+Ten of the twelve MiddEval3 training scenes are themselves Middlebury 2014
+scenes (all but ArtL and Teddy), so only the 13 other 2014 scenes with public
+ground truth are downloaded (`-perfect` versions) and used for training and
+validation; no scene appears in both, under any variant name (checked in
+`tests/test_prepare.py`). This keeps every MiddEval3 training pair available
+as a test pair. The 2014 scenes only exist at full resolution;
 `stereobench/prepare.py` downsamples them by 4 (area-averaged images, block
 median of the ground truth, occlusion mask from a left-right check of the two
 full-resolution ground-truth maps). A data test checks that this ground truth
@@ -212,13 +234,18 @@ ground truth moved by +-1 px on 9 of 10 scenes.
 - **Census and SGM on synthetic data** (`tests/test_sgm.py`): the census bit
   pattern of a 3 x 3 patch, zero cost for identical images, a shifted random
   texture recovered within 0.5 px on > 99 % of pixels with 4 and 8 paths
-  (> 97 % with WTA alone), a two-plane scene where SGM recovers both planes and the
-  left-right check rejects the occluded strip, background filling rules, and
-  an external cost volume plugged into the same SGM.
+  (> 97 % with WTA alone), a two-plane scene where SGM recovers both planes
+  and the left-right check rejects the occluded strip, background filling
+  rules, and an external cost volume plugged into the same SGM.
 - **OpenCV SGBM** recovers a known shift including the left border that
   OpenCV leaves empty without padding.
 - **MC-CNN**: unit-norm features, cost volume shape and invalid region, and
   the patch sampler cutting out exactly the ground-truth match.
+- **TinyStereoNet**: the 2D-convolution form of the 3 x 3 x 3 convolution
+  equals PyTorch `Conv3d` with the same weights; full-resolution output for
+  image sizes that are not multiples of 8.
+- **Split**: none of the 13 Middlebury 2014 training/validation scenes is one
+  of the 12 MiddEval3 test scenes (runs in CI, no data needed).
 - **KITTI 2015**: decoding of known 16-bit PNG values (0 = no ground truth),
   a round trip, rejection of 8-bit files, extraction and loading of a synthetic
   `data_scene_flow.zip`, and a run of the whole `kitti` evaluation on it.
@@ -240,11 +267,14 @@ make test         # unit tests (the data tests run only if the data is present)
 ```
 
 `make all` writes data to `~/data/stereo-depth-benchmark` (change with
-`make all DATA=/path`). On a shared Apple M3 Pro (3 CPU threads plus the GPU)
-the steps took: download about 10 min, OpenCV search 8 min, census-SGM search
-25 min, MC-CNN training 25 min, its SGM search 12 min, TinyStereoNet training
-30 min (fixed budget), evaluation 2 min. Without Apple MPS the networks train
-on the CPU and are much slower.
+`make all DATA=/path`; `make test` passes it on as `STEREO_DATA`, which is
+what a plain `pytest` run reads). The committed results were produced with
+Python 3.11, numpy 2.4.6, numba 0.68.1, OpenCV 5.1.0 and PyTorch 2.15.0. On a
+shared Apple M3 Pro (3 CPU threads plus the GPU) the steps took: download
+about 10 min, OpenCV search 8 min, census-SGM search 25 min, MC-CNN training
+25 min, its SGM search 12 min, TinyStereoNet training 30 min (fixed budget),
+evaluation a few minutes. Without Apple MPS the networks train on the CPU and
+are much slower.
 
 **KITTI 2015.** The data sits behind a registration form on cvlibs.net, so
 it is not downloaded here. Download `data_scene_flow.zip` yourself, put it in
@@ -272,9 +302,8 @@ Makefile        make all / make kitti / make test
 
 ## Limitations
 
-- **No KITTI numbers yet.** The KITTI 2015 path is implemented and tested on a
-  synthetic archive only; results will be added when the data is available.
-  Nothing in this README is a KITTI result.
+- **No KITTI numbers.** The KITTI 2015 path is implemented and tested on a
+  synthetic archive only. Nothing in this README is a KITTI result.
 - **Quarter resolution for Middlebury.** All Middlebury errors are in
   quarter-resolution pixels (bad-2.0 here is bad-8.0 at full size), so they
   are not comparable with full- or half-resolution leaderboard numbers.
@@ -283,21 +312,33 @@ Makefile        make all / make kitti / make test
   results come from much more data and longer training; TinyStereoNet in
   particular was stopped by a 30-minute budget before its learning-rate
   schedule finished.
+- **TinyStereoNet's validation curve uses an older inference.** Its logged
+  validation bad-2.0 (`results/tinynet_train_log.csv`, right panel of the
+  training-curve figure) and the checkpoint choice were computed while the
+  network was still run with each scene's `ndisp` instead of its 192 px
+  training range. The test numbers use the corrected inference; the network
+  was not retrained, so the checkpoint is the last training step, which was
+  also the best under the old score.
 - **Searches hit range edges.** The census SGM optimum has P1 = 24, the top of
   the searched range, and the learned-cost SGM optimum sits at the edge for P2
-  and tau and stopped after the maximum of three coordinate-descent rounds. A
-  wider search could improve both a little.
+  and tau and stopped after the maximum of three coordinate-descent rounds
+  while still improving (4.63 to 4.61 % in the last round). A wider search
+  might move both optima.
 - **One seed.** Each network was trained once (seed 0); the spread between
   seeds was not measured, so differences of a few tenths of a percent are not
   meaningful.
 - **Runtimes are indicative.** They come from a shared machine with other
   jobs running, 3 CPU threads for everything, and the MC-CNN features and cost
-  volume on the Apple GPU. OpenCV is hand-optimised SIMD C++; the own SGM is
-  plain numba, so the speed gap says little about the algorithms.
-- **Hole filling shapes the "all" numbers.** Every method is filled the same
-  way, but a different filling rule (or scoring only valid pixels) would move
-  the occluded-pixel results.
-- **Grayscale only**, fixed disparity range per scene from the calib files.
+  volume and all of TinyStereoNet on the Apple GPU. OpenCV is hand-optimised
+  SIMD C++; the own SGM is plain numba, so the speed gap says little about
+  the algorithms.
+- **Hole filling shapes the "all" numbers.** All SGM-based methods are filled
+  the same way (TinyStereoNet's output is dense without it), but a different
+  filling rule (or scoring only valid pixels) would move the occluded-pixel
+  results.
+- **Grayscale only**, and a fixed disparity range per scene for the SGM-based
+  methods (Middlebury calib files, 64 px for ETH3D), not estimated from the
+  images.
 
 ## Data sources and licenses
 
