@@ -1,6 +1,6 @@
 """Run every method on a split and write the raw results under ``results/``.
 
-Outputs (``<split>`` is ``test`` or ``kitti``):
+Outputs (``<split>`` is ``test``, ``kitti``, ``train`` or ``val``):
 
 * ``<split>_per_image.csv``          one row per pair x method x region
 * ``<split>_summary.json``           image-averaged metrics, pixel-pooled D1, runtime
@@ -30,6 +30,7 @@ from .runtime import n_threads, set_threads, sync_device
 
 BIN_EDGES = {
     "middeval3": np.arange(0, 201, 10.0),
+    "mb2014": np.arange(0, 201, 10.0),
     "eth3d": np.arange(0, 65, 4.0),
     "kitti2015": np.arange(0, 201, 10.0),
 }
@@ -122,15 +123,16 @@ def evaluate(data: Path, split: str, results: Path, weights: Path, cache: Path |
 
     summary: dict = {"split": split, "threads": n_threads(), "methods": {m.key: {"label": m.label, "params": m.info} for m in methods}, "results": {}}
     datasets = sorted({r["dataset"] for r in rows})
-    for ds in datasets + ["all_test"]:
+    pooled_key = f"all_{split}"  # every pair of the split, all datasets together
+    for ds in datasets + [pooled_key]:
         for m in methods:
             for region in ("noc", "all"):
-                sel = [r for r in rows if r["method"] == m.key and r["region"] == region and (ds == "all_test" or r["dataset"] == ds)]
+                sel = [r for r in rows if r["method"] == m.key and r["region"] == region and (ds == pooled_key or r["dataset"] == ds)]
                 if not sel:
                     continue
                 ent = {k: float(np.mean([r[k] for r in sel])) for k in METRICS}
                 ent["n_images"] = len(sel)
-                if ds != "all_test":
+                if ds != pooled_key:
                     c = pooled[(ds, m.key, region)]
                     ent["pooled_d1"] = 100 * c["d1"] / c["n"]
                     ent["pooled_bad2"] = 100 * c["bad2"] / c["n"]

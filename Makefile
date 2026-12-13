@@ -1,4 +1,4 @@
-# One-command reproduction: `make all` (download -> prepare -> search -> train -> evaluate -> figures).
+# One-command reproduction: `make all` (download -> prepare -> search -> train -> evaluate -> stats -> figures).
 # Data lives outside the repo; override with `make all DATA=/path/to/data`.
 DATA    ?= $(HOME)/data/stereo-depth-benchmark
 PY      ?= .venv/bin/python
@@ -8,10 +8,10 @@ export STEREO_THREADS = $(THREADS)
 export OMP_NUM_THREADS = $(THREADS)
 export NUMBA_NUM_THREADS = $(THREADS)
 
-.PHONY: all venv data search train eval figures test kitti clean
+.PHONY: all venv data search train eval train-fit stats figures test kitti clean
 
 # Every step reruns from scratch (the committed results/ are overwritten).
-all: data search train eval figures
+all: data search train eval train-fit stats figures
 
 # Exact versions behind the committed results; requirements.txt has the lower bounds.
 venv:
@@ -27,13 +27,23 @@ search:
 	$(PY) -m stereobench.search sgbm --data $(DATA) --results results
 	$(PY) -m stereobench.search sgm --data $(DATA) --results results
 
+# Training length is a step count, so results do not depend on the hardware's speed (CPU-only
+# training takes many hours). TinyStereoNet: cosine schedule planned over 3,000 steps, stopped
+# at 2,682, where the 30-minute budget of the committed run ended.
 train:
 	$(PY) -m stereobench.mccnn --data $(DATA) --out weights/mccnn.pt --results results
 	$(PY) -m stereobench.search mccnn --data $(DATA) --results results --weights weights/mccnn.pt
-	$(PY) -m stereobench.tinynet --data $(DATA) --out weights/tinynet.pt --results results
+	$(PY) -m stereobench.tinynet --data $(DATA) --out weights/tinynet.pt --results results --iters 3000 --max-steps 2682
 
 eval:
 	$(PY) -m stereobench.evaluate --data $(DATA) --split test --results results --weights weights --cache $(CACHE)
+
+# How well the methods fit their own training scenes (results/train_*).
+train-fit:
+	$(PY) -m stereobench.evaluate --data $(DATA) --split train --results results --weights weights --only sgbm census_sgm mccnn_sgm tinynet
+
+stats:
+	$(PY) -m stereobench.stats --results results --split test
 
 figures:
 	$(PY) -m stereobench.figures --data $(DATA) --cache $(CACHE) --results results --out docs/images
@@ -44,10 +54,13 @@ kitti:
 	@test -f $(DATA)/kitti2015/data_scene_flow.zip || (echo "missing $(DATA)/kitti2015/data_scene_flow.zip (download it from cvlibs.net yourself)"; exit 1)
 	$(PY) -m stereobench.prepare --data $(DATA) --kitti
 	$(PY) -m stereobench.evaluate --data $(DATA) --split kitti --results results --weights weights --cache $(CACHE)
+	$(PY) -m stereobench.stats --results results --split kitti
 	$(PY) -m stereobench.figures --data $(DATA) --cache $(CACHE) --results results --out docs/images
 
 test:
 	STEREO_DATA=$(DATA) $(PY) -m pytest -q
 
+# Build and test caches only; results/ and weights/ are kept (`make all` overwrites them).
 clean:
-	rm -rf weights results/params results/*.csv results/*.json
+	rm -rf build dist *.egg-info .pytest_cache
+	find . -name __pycache__ -not -path "./.venv/*" -prune -exec rm -rf {} +

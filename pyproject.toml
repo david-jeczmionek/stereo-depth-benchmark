@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stereobench"
 version = "0.1.0"
-description = "Classical SGM vs small learned stereo models, scored with standard metrics on Middlebury, ETH3D and KITTI 2015"
+description = "Classical SGM vs small learned stereo models, scored with standard metrics on Middlebury and ETH3D (KITTI 2015 loader included)"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "David Jeczmionek" }]

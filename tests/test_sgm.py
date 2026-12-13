@@ -3,13 +3,17 @@ import numpy as np
 import pytest
 
 from stereobench.sgm import (
+    PATHS_8,
     SGMParams,
+    _p2,
+    aggregate,
     census_cost,
     census_sgm,
     census_transform,
     fill_background,
     lr_check,
     sgm_from_cost,
+    wta_subpixel,
 )
 
 
@@ -35,6 +39,11 @@ def test_census_bits_known_pattern():
     assert int(code) == expected
 
 
+def test_census_ties_are_not_darker():
+    """A bit is set only for strictly darker neighbours, so a flat patch has an all-zero code."""
+    assert int(census_transform(np.full((3, 3), 5.0, np.float32), 3, 3)[1, 1]) == 0
+
+
 def test_census_cost_zero_for_identical_images():
     img = textured(20, 30)
     C = census_cost(img, img, 4)
@@ -51,6 +60,64 @@ def test_sgm_recovers_constant_disparity(paths):
     err = np.abs(out.disp - d)[:, d + 4 :]  # leftmost columns have no match
     assert (err < 0.5).mean() > 0.99
     assert out.valid[:, d + 4 :].mean() > 0.98
+
+
+@pytest.mark.parametrize("vertex", [2.3, 4.7])
+def test_wta_subpixel_parabola_vertex(vertex):
+    """A quadratic cost is located exactly, which pins the sign of the sub-pixel offset.
+
+    For 2.3 the integer minimum is 2 (offset +0.3), for 4.7 it is 5 (offset -0.3).
+    """
+    S = ((np.arange(8) - vertex) ** 2)[None, None, :].astype(np.float32)
+    assert wta_subpixel(S)[0, 0] == pytest.approx(vertex, abs=1e-5)
+
+
+def test_edge_aware_p2():
+    """P2 is divided by q across a guide-image step >= tau and never drops below P1."""
+    I = np.array([[0, 100, 103]], np.float32)
+    f = np.float32
+    assert _p2(I, 0, 1, 0, 0, f(8), f(96), f(15), f(4)) == pytest.approx(24.0)  # step 100 >= tau
+    assert _p2(I, 0, 2, 0, 1, f(8), f(96), f(15), f(4)) == pytest.approx(96.0)  # step 3 < tau
+    assert _p2(I, 0, 1, 0, 0, f(8), f(96), f(15), f(100)) == pytest.approx(8.0)  # clamped to P1
+
+
+def _aggregate_reference(C, I, P1, P2, tau, q, dirs):
+    """Direct implementation of the SGM recursion, one pixel at a time."""
+    H, W, D = C.shape
+    S = np.zeros((H, W, D), np.float64)
+    for dy, dx in dirs:
+        L = np.zeros((H, W, D), np.float64)
+        ys = range(H) if dy >= 0 else range(H - 1, -1, -1)
+        xs = list(range(W) if dx >= 0 else range(W - 1, -1, -1))
+        for y in ys:
+            for x in xs:
+                yp, xp = y - dy, x - dx
+                if not (0 <= yp < H and 0 <= xp < W):
+                    L[y, x] = C[y, x]
+                    continue
+                p2 = P2 / q if abs(I[y, x] - I[yp, xp]) >= tau else P2
+                p2 = max(p2, P1)
+                Lp = L[yp, xp]
+                m = Lp.min()
+                for d in range(D):
+                    cands = [Lp[d], m + p2]
+                    if d > 0:
+                        cands.append(Lp[d - 1] + P1)
+                    if d < D - 1:
+                        cands.append(Lp[d + 1] + P1)
+                    L[y, x, d] = C[y, x, d] + min(cands) - m
+        S += L
+    return S
+
+
+def test_aggregation_with_edge_aware_p2_matches_direct_recursion():
+    """All 8 paths with q > 1 (as in the searched parameters) against the plain recursion."""
+    C = np.random.default_rng(0).uniform(0, 60, (9, 11, 6)).astype(np.float32)
+    I = np.zeros((9, 11), np.float32)
+    I[:, 6:] = 100
+    I[5:, :] += 50
+    ref = _aggregate_reference(C.astype(np.float64), I, 8.0, 96.0, 15.0, 4.0, PATHS_8)
+    np.testing.assert_allclose(aggregate(C, I, 8, 96, paths=8, tau=15, q=4), ref, rtol=1e-5, atol=1e-3)
 
 
 def test_wta_alone_recovers_constant_disparity():
@@ -100,6 +167,15 @@ def test_lr_check_and_fill():
     valid = np.array([[True, False, False, True, False, True]])
     filled = fill_background(disp, valid)
     assert filled.tolist() == [[5, 2, 2, 2, 2, 3]]  # min of neighbours = background
+
+
+def test_lr_check_rounds_to_nearest_column():
+    """x - dL = 5 - 2.4 = 2.6 is compared with the right disparity at column 3, not 2."""
+    dL = np.full((1, 7), 2.4, np.float32)
+    dR = np.full((1, 7), 9.0, np.float32)
+    dR[0, 3] = 2.4
+    ok = lr_check(dL, dR, np.float32(1.0))
+    assert ok[0, 5] and not ok[0, 4]
 
 
 def test_fill_background_borders_and_empty_rows():

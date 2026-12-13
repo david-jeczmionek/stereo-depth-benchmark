@@ -4,10 +4,12 @@ Follows Zbontar & LeCun (JMLR 2016, "fast" architecture): a shared stack of
 3x3 convolutions maps an 11x11 grayscale patch to a unit-length 64-d vector,
 and similarity is the dot product (cosine). It is trained from scratch with a
 hinge loss on (reference, positive, negative) patch triplets cut out of the
-*training scenes only*: the positive is at the ground-truth match (+-0.5 px),
-the negative 1.5-8 px away from it. At test time the convolutions run on the
-full image once, and the cost ``1 - cosine`` for every disparity is handed to
-the same SGM used for the census cost.
+*training scenes only*: the positive patch is centred on the integer column
+nearest to the ground-truth match jittered by up to +-0.5 px (so at most 1 px
+from the sub-pixel match), the negative on the integer column nearest to a
+point 1.5-8 px away from it. At test time the convolutions run on the full
+image once, and the cost ``1 - cosine`` for every disparity is handed to the
+same SGM used for the census cost.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import argparse
 import csv
 import json
 import math
+import sys
 import time
 from pathlib import Path
 
@@ -51,7 +54,27 @@ class MCCNNFast(nn.Module):
 
 
 def pick_device() -> torch.device:
-    return torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
+    """CUDA, then Apple MPS, then CPU. Training on the CPU works but takes many hours."""
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
+
+
+def time_limit_reached(t0: float, time_limit_min: float | None) -> bool:
+    """Optional wall-clock cap; ``None`` (the default everywhere) means train for the full step count."""
+    return time_limit_min is not None and (time.time() - t0) / 60 > time_limit_min
+
+
+def warn_if_stopped_early(name: str, it: int, planned: int, stopped_by_time: bool) -> None:
+    if stopped_by_time and it < planned:
+        print(
+            f"WARNING: {name}: time limit reached after {it} of {planned} steps; "
+            "the learning-rate schedule did not finish, so the results will differ from the README",
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 def normalize_image(img: np.ndarray) -> np.ndarray:
@@ -211,7 +234,11 @@ def warmup_cosine(total: int, warmup_frac: float = 0.03):
 
 
 def wta_val_bad2(model: MCCNNFast, pairs: list[StereoPair], device: torch.device) -> float:
-    """Validation score used for checkpoint selection: bad-2.0 (noc) of plain WTA."""
+    """Validation score used for checkpoint selection: bad-2.0 (noc) of raw WTA.
+
+    Raw means no aggregation, no median and no left-right check, unlike the
+    "MC-CNN WTA" row of the results, which keeps the median and LR check.
+    """
     model.eval()
     vals = []
     for p in pairs:
@@ -232,11 +259,10 @@ def train(
     margin: float = 0.2,
     eval_every: int = 2000,
     seed: int = 0,
-    time_limit_min: float = 40.0,
+    time_limit_min: float | None = None,
 ) -> dict:
     set_threads()
-    torch.manual_seed(seed)
-    np.random.seed(seed)
+    torch.manual_seed(seed)  # model initialisation; all sampling uses explicit generators
     device = pick_device()
     train_pairs = load_split(data, "train", extra=True)
     val_pairs = load_split(data, "val")
@@ -273,7 +299,7 @@ def train(
             opt.step()
             sched.step()
             running.append(torch.stack([loss.detach(), (s_pos > s_neg).float().mean()]))
-            out_of_time = (time.time() - t0) / 60 > time_limit_min
+            out_of_time = time_limit_reached(t0, time_limit_min)
             if it % eval_every == 0 or it == iters or out_of_time:
                 stats = torch.stack(running).mean(0).cpu().numpy()
                 running = []
@@ -286,11 +312,13 @@ def train(
                     best = {"val_wta_bad2": vb, "iter": it}
                     torch.save({"arch": {"n_layers": 5, "features": 64}, "state_dict": model.state_dict()}, out)
             if out_of_time:
-                print("time limit reached", flush=True)
                 break
+    warn_if_stopped_early("MC-CNN", it, iters, out_of_time)
     best.update(
         {
             "iters_run": it,
+            "planned_iters": iters,
+            "stopped_by_time_limit": bool(out_of_time and it < iters),
             "train_minutes": (time.time() - t0) / 60,
             "batch": batch,
             "lr": lr,
@@ -311,7 +339,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--results", type=Path, default=Path("results"))
     ap.add_argument("--iters", type=int, default=40000)
     ap.add_argument("--batch", type=int, default=512)
-    ap.add_argument("--time-limit-min", type=float, default=40.0)
+    ap.add_argument("--time-limit-min", type=float, default=None, help="optional wall-clock cap (off by default)")
     args = ap.parse_args(argv)
     info = train(args.data, args.out, args.results / "mccnn_train_log.csv", iters=args.iters, batch=args.batch, time_limit_min=args.time_limit_min)
     (args.results / "mccnn_train.json").write_text(json.dumps(info, indent=2) + "\n")

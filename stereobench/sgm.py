@@ -9,9 +9,13 @@ Pipeline (Hirschmueller 2008, with the census cost of Zabih & Woodfill 1994):
    intensity edges where depth discontinuities are likely;
 3. winner-takes-all + parabola subpixel refinement;
 4. right-view disparities read from the *same* aggregated volume along the
-   diagonal d -> x - d (no second aggregation pass), left-right check;
-5. 3x3 median filter, then background interpolation of the rejected pixels so
-   that every method is scored on a dense map.
+   diagonal d -> x - d (no second aggregation pass);
+5. 3x3 median filter of the left disparity map, then the left-right check;
+6. background interpolation of the rejected pixels so that every method is
+   scored on a dense map.
+
+With ``paths=0`` (the "WTA" rows of the results) only the aggregation is
+skipped: steps 3-6 still run.
 
 Disparity convention everywhere: left image is the reference and pixel
 ``(y, x)`` matches ``(y, x - d)`` in the right image, ``d >= 0``.
@@ -285,8 +289,9 @@ def fill_background(disp: np.ndarray, valid: np.ndarray) -> np.ndarray:
     """Fill invalid runs per row with the smaller of the two bordering values.
 
     Rejected pixels are mostly occlusions, which belong to the background
-    (smaller disparity); this is the same rule as the KITTI devkit's
-    ``interpolateBackground``.
+    (smaller disparity). This is the per-row part of the KITTI devkit's
+    ``interpolateBackground``; a row without any valid pixel is set to 0
+    here, where the devkit would extrapolate vertically.
     """
     H, W = disp.shape
     out = disp.copy()

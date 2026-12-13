@@ -10,12 +10,17 @@ they match MiddEval3-Q, which is the resolution used for training and testing:
 * non-occluded mask: a left/right consistency check of the two full-resolution
   ground-truth maps (|d0(x) - d1(x - d0)| <= 1 px), then majority vote per
   block. The mask uses the MiddEval3 coding (255 visible, 128 occluded, 0 no GT).
+
+Every step can be rerun after an interruption: archives are checked member
+by member (name and size) and a downsampled scene is written to a temporary
+folder that is renamed into place only when complete.
 """
 
 from __future__ import annotations
 
 import argparse
 import math
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -96,49 +101,80 @@ def downsample_scene(files: dict[str, bytes], f: int = FACTOR) -> dict[str, obje
     return out
 
 
+MB2014Q_FILES = ("calib.txt", "disp0GT.pfm", "mask0nocc.png", "im0.png", "im1.png")
+
+
+def _is_complete(root: Path, members: list[tuple[str, int]]) -> bool:
+    """True if every archive member (name, size in bytes; size -1 for folders) exists under ``root``."""
+    for name, size in members:
+        path = root / name
+        if not path.exists() or (size >= 0 and path.stat().st_size != size):
+            return False
+    return True
+
+
 def prepare_mb2014(data: Path) -> None:
     dst_root = data / "mb2014Q"
+    tmp_root = data / "mb2014Q.partial"  # outside mb2014Q, so the loader never sees a half-written scene
     for scene in MB2014_EXTRA_SCENES:
         dst = dst_root / scene
-        if (dst / "mask0nocc.png").exists():
+        if all((dst / n).exists() for n in MB2014Q_FILES):
             continue
         zpath = data / "mb2014" / "zip" / f"{scene}-perfect.zip"
         want = {"calib.txt", "disp0.pfm", "disp1.pfm", "im0.png", "im1.png", "im1E.png", "im1L.png"}
         with zipfile.ZipFile(zpath) as z:
             files = {Path(n).name: z.read(n) for n in z.namelist() if Path(n).name in want}
         out = downsample_scene(files)
-        dst.mkdir(parents=True, exist_ok=True)
+        tmp = tmp_root / scene
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
         for name, val in out.items():
             if name.endswith(".png"):
-                cv2.imwrite(str(dst / name), val)
+                cv2.imwrite(str(tmp / name), val)
             elif name.endswith(".pfm"):
-                write_pfm(dst / name, val)
+                write_pfm(tmp / name, val)
             else:
-                (dst / name).write_text(val)
+                (tmp / name).write_text(val)
+        shutil.rmtree(dst, ignore_errors=True)
+        dst_root.mkdir(parents=True, exist_ok=True)
+        tmp.rename(dst)
         print(f"mb2014Q/{scene}: {out['disp0GT.pfm'].shape}", flush=True)
+    shutil.rmtree(tmp_root, ignore_errors=True)
 
 
 def extract_middeval3(data: Path) -> None:
+    """Extract (again) every trainingQ member that is missing or has the wrong size."""
     root = data / "middeval3"
-    if (root / "MiddEval3" / "trainingQ" / "Vintage" / "mask0nocc.png").exists():
-        return
+    n_done = 0
     for zname in ("MiddEval3-data-Q.zip", "MiddEval3-GT0-Q.zip"):
         with zipfile.ZipFile(root / zname) as z:
-            for n in z.namelist():
-                if n.startswith("MiddEval3/trainingQ/"):
-                    z.extract(n, root)
-    print("middeval3: extracted trainingQ")
+            for info in z.infolist():
+                if not info.filename.startswith("MiddEval3/trainingQ/"):
+                    continue
+                size = -1 if info.is_dir() else info.file_size
+                if not _is_complete(root, [(info.filename, size)]):
+                    z.extract(info, root)
+                    n_done += 1
+    if n_done:
+        print(f"middeval3: extracted {n_done} trainingQ files")
 
 
 def extract_eth3d(data: Path) -> None:
+    """Extract each archive into a temporary folder and rename it into place, unless it is complete."""
     import py7zr
 
     root = data / "eth3d"
     for name in ("two_view_training", "two_view_training_gt"):
-        if (root / name).exists() and any((root / name).iterdir()):
-            continue
+        dst, tmp = root / name, root / f"{name}.partial"
         with py7zr.SevenZipFile(root / f"{name}.7z") as z:
-            z.extractall(root / name)
+            members = [(i.filename, -1 if i.is_directory else i.uncompressed) for i in z.list()]
+        if _is_complete(dst, members):
+            continue
+        shutil.rmtree(tmp, ignore_errors=True)
+        with py7zr.SevenZipFile(root / f"{name}.7z") as z:
+            z.extractall(tmp)
+        shutil.rmtree(dst, ignore_errors=True)
+        tmp.rename(dst)
         print(f"eth3d: extracted {name}")
 
 

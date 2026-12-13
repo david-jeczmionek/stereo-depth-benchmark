@@ -74,11 +74,10 @@ def examples(data: Path, cache: Path, results: Path, split: str, names: list[str
     methods = [m for m in EXAMPLE_METHODS if m in summary["methods"]]
     labels = {k: v["label"] for k, v in summary["methods"].items()}
     pairs = {p.name: p for p in load_split(data, split) if p.name in names}
-    per_image = defaultdict(dict)
+    per_image = defaultdict(dict)  # (pair, region) -> method -> bad-2.0
     with open(results / f"{split}_per_image.csv") as f:
         for r in csv.DictReader(f):
-            if r["region"] == "noc":
-                per_image[r["pair"]][r["method"]] = float(r["bad2"])
+            per_image[(r["pair"], r["region"])][r["method"]] = float(r["bad2"])
 
     ncol = 2 + len(methods)
     p0 = pairs[names[0]]
@@ -104,7 +103,8 @@ def examples(data: Path, cache: Path, results: Path, split: str, names: list[str
             im = top[2 + j].imshow(d, cmap="viridis", vmin=0, vmax=vmax)
             top[2 + j].set_title(EXAMPLE_LABEL.get(mk, labels[mk]))
             bot[2 + j].imshow(_err_classes(d, p.gt), cmap=ERR_CMAP, vmin=-0.5, vmax=3.5, interpolation="nearest")
-            bot[2 + j].set_title(f"bad-2.0 noc {per_image[name][mk]:.1f} %")
+            # the map colours every pixel with ground truth, so give both regions
+            bot[2 + j].set_title(f"bad-2.0 noc {per_image[(name, 'noc')][mk]:.1f} / all {per_image[(name, 'all')][mk]:.1f} %", fontsize=8.5)
         cb = fig.colorbar(im, ax=top[1], fraction=0.046, pad=0.02)
         cb.set_label("disparity (px)")
         if si == 0:
@@ -120,7 +120,7 @@ def examples(data: Path, cache: Path, results: Path, split: str, names: list[str
         ax.grid(False)
         for s in ax.spines.values():
             s.set_visible(False)
-    fig.suptitle("Disparity maps and error classes on held-out test pairs (same colour scale per scene)", y=0.995)
+    fig.suptitle("Disparity maps and error classes (all pixels with ground truth) on held-out test pairs, same colour scale per scene", y=0.995)
     fig.tight_layout()
     fig.savefig(out)
     plt.close(fig)
@@ -173,9 +173,10 @@ def error_vs_disparity(results: Path, split: str, out: Path) -> None:
             if (ds, mk) not in rows:
                 continue
             rr = rows[(ds, mk)]
+            assert [r["bin_lo"] for r in rr] == [r["bin_lo"] for r in ref]  # same pixels, same bins
             y = np.array([float(r["bad2_rate"]) for r in rr])
-            ax.plot(centers[keep], y[keep], lw=2, ms=5, label=labels[mk], **st)
-        ax.set_title(f"{DATASET_LABEL[ds]}: bad-2.0 by true disparity")
+            ax.plot(centers, np.where(keep, y, np.nan), lw=2, ms=5, label=labels[mk], **st)  # gaps at dropped bins
+        ax.set_title(f"{DATASET_LABEL[ds]}: bad-2.0 by true disparity\n(bins with < 0.2 % of the pixels left out)")
         ax.set_ylabel("bad-2.0, non-occluded (%)")
         ax.set_ylim(bottom=0)
         axh.bar(centers[keep], 100 * share[keep], width * 0.9, color=GREY)
@@ -188,6 +189,9 @@ def error_vs_disparity(results: Path, split: str, out: Path) -> None:
     plt.close(fig)
 
 
+DEVICE_LABEL = {"mps": "Apple GPU (MPS)", "cuda": "CUDA GPU", "cpu": "CPU"}
+
+
 def training_curves(results: Path, out: Path) -> None:
     def read(name):
         p = results / name
@@ -197,6 +201,12 @@ def training_curves(results: Path, out: Path) -> None:
             return list(csv.DictReader(f))
 
     mc, tn = read("mccnn_train_log.csv"), read("tinynet_train_log.csv")
+    devices = []
+    for name in ("mccnn_train.json", "tinynet_train.json"):
+        p = results / name
+        if p.exists():
+            dev = json.loads(p.read_text())["device"]
+            devices.append(DEVICE_LABEL.get(dev, dev))
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.2))
     if mc:
         it = [int(r["iter"]) for r in mc]
@@ -204,16 +214,24 @@ def training_curves(results: Path, out: Path) -> None:
         axes[0].set_title("MC-CNN: training hinge loss")
         axes[0].set_xlabel("iteration (batch of 512 triplets)")
         axes[0].set_ylabel("hinge loss")
-        axes[2].plot([float(r["elapsed_s"]) / 60 for r in mc], [float(r["val_wta_bad2_noc"]) for r in mc], color=BLUE, lw=2, marker="s", ms=4, label="MC-CNN, WTA on learned cost")
+        axes[2].plot(
+            [float(r["elapsed_s"]) / 60 for r in mc],
+            [float(r["val_wta_bad2_noc"]) for r in mc],
+            color=BLUE,
+            lw=2,
+            marker="s",
+            ms=4,
+            label="MC-CNN, raw WTA on learned cost\n(no median, no LR check)",
+        )
     if tn:
         it = [int(r["iter"]) for r in tn]
         axes[1].plot(it, [float(r["train_loss"]) for r in tn], color=ORANGE, lw=2, marker="^", ms=4)
-        axes[1].set_title("TinyStereoNet: training smooth-L1 loss")
+        axes[1].set_title("TinyStereoNet: training loss")
         axes[1].set_xlabel("iteration (batch of 4 crops)")
-        axes[1].set_ylabel("smooth-L1 loss (px)")
+        axes[1].set_ylabel("coarse + refined smooth-L1 (sum, px)")
         axes[2].plot([float(r["elapsed_s"]) / 60 for r in tn], [float(r["val_bad2_noc"]) for r in tn], color=ORANGE, lw=2, marker="^", ms=4, label="TinyStereoNet")
     axes[2].set_title("Validation scenes: bad-2.0 during training")
-    axes[2].set_xlabel("training time (min, Apple M3 Pro GPU)")
+    axes[2].set_xlabel(f"training time (min, {' / '.join(dict.fromkeys(devices)) or 'unknown device'})")
     axes[2].set_ylabel("bad-2.0, non-occluded (%)")
     axes[2].legend(frameon=False, fontsize=8)
     fig.tight_layout()

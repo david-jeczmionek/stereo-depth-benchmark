@@ -1,10 +1,12 @@
+import cv2
 import numpy as np
 import pytest
 
 from stereobench.datasets import ETH3D_GROUPS, MB2014_VAL, disparity_search_range, eth3d_group
 from stereobench.datasets import _middeval3_group as mb_group
 from stereobench.download import MB2014_EXTRA_SCENES
-from stereobench.prepare import downsample_disparity, nonocc_full
+from stereobench.io import parse_calib, write_pfm
+from stereobench.prepare import downsample_disparity, downsample_scene, nonocc_full
 
 # The 15 MiddEval3 training pairs (all used as test pairs here). Ten of their
 # twelve scenes are also Middlebury 2014 scenes.
@@ -38,6 +40,38 @@ def test_nonocc_full_flags_occluded_background():
     assert vis[0, 6:10].all()
     assert not vis[0, :2].any()  # x - d < 0
     assert vis[0, 10:].all()
+
+
+def test_downsample_scene_scales_calibration_and_masks(tmp_path):
+    """A full-resolution 8 x 32 scene: background at 8 px, a foreground strip (x in [16, 24)) at 16 px."""
+    d0 = np.full((8, 32), 8.0, np.float32)
+    d0[:, 16:24] = 16.0
+    d1 = np.full((8, 32), 8.0, np.float32)  # right view: the strip is seen at x - 16, i.e. [0, 8)
+    d1[:, 0:8] = 16.0
+    write_pfm(tmp_path / "d0.pfm", d0)
+    write_pfm(tmp_path / "d1.pfm", d1)
+    img = cv2.imencode(".png", np.full((8, 32, 3), 100, np.uint8))[1].tobytes()
+    calib = (
+        "cam0=[1000 0 16; 0 1000 4; 0 0 1]\ncam1=[1000 0 36; 0 1000 4; 0 0 1]\n"
+        "doffs=20\nbaseline=100\nwidth=32\nheight=8\nndisp=100\nvmin=8\nvmax=16\n"
+    )
+    files = {
+        "calib.txt": calib.encode(),
+        "disp0.pfm": (tmp_path / "d0.pfm").read_bytes(),
+        "disp1.pfm": (tmp_path / "d1.pfm").read_bytes(),
+        "im0.png": img,
+        "im1.png": img,
+    }
+    out = downsample_scene(files, 4)
+    c = parse_calib(out["calib.txt"])
+    assert c["ndisp"] == 25 and c["doffs"] == pytest.approx(5.0)
+    assert c["width"] == 8 and c["height"] == 2 and c["vmin"] == pytest.approx(2.0) and c["vmax"] == pytest.approx(4.0)
+    assert c["cam0"][0, 0] == pytest.approx(250.0) and c["cam0"][0, 2] == pytest.approx(4.0)
+    assert c["cam1"][0, 2] == pytest.approx(9.0) and c["cam0"][2, 2] == 1
+    assert out["im0.png"].shape == (2, 8, 3)
+    assert out["disp0GT.pfm"].tolist() == [[2, 2, 2, 2, 4, 4, 2, 2]] * 2
+    # x < 8: match outside the right image; x in [8, 16): hidden behind the strip in the right view
+    assert out["mask0nocc.png"].tolist() == [[128, 128, 128, 128, 255, 255, 255, 255]] * 2
 
 
 def test_scene_groups_keep_variants_together():

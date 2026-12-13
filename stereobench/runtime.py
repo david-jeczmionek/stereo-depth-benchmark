@@ -1,8 +1,10 @@
 """Thread limits and GPU synchronisation for timing.
 
-Runtimes are only comparable if every method gets the same CPU budget, so
-numba, OpenCV and torch are all pinned to the same thread count (default 3,
-override with ``STEREO_THREADS``).
+Every library gets the same thread cap (default 3, override with
+``STEREO_THREADS``): numba, OpenCV and torch. A cap is not the same as use:
+OpenCV's StereoSGBM in MODE_HH and MODE_SGBM has no multi-threaded code path
+(only MODE_SGBM_3WAY and MODE_HH4 are parallel), so the tuned OpenCV method
+runs on one core while the numba SGM uses all three.
 """
 
 from __future__ import annotations

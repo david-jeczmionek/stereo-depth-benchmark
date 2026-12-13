@@ -34,12 +34,12 @@ ETH3D_GROUPS = {
     "test": ["electro", "terrace", "terrains"],
 }
 # Disparity search range for ETH3D. Its calib files set ndisp to the image
-# width (700-940 px), far wider than the scenes need, so the range is derived
+# width (707-942 px), far wider than the scenes need, so the range is derived
 # from the ground truth of the train and val pairs only (test pairs play no
 # part): their largest disparity is 61.3 px (val, forest_1s), and
 # disparity_search_range(61.3) = 64. The test pairs reach at most 46.0 px, so
-# no test pixel lies outside the range. `python -m stereobench.datasets`
-# writes these numbers to results/eth3d_disparity_range.json, and
+# no test pixel lies outside the range. `python -m stereobench.datasets --data <dir>`
+# (run by `make data`) writes these numbers to results/eth3d_disparity_range.json, and
 # tests/test_data.py recomputes the value from the data.
 ETH3D_NDISP = 64
 KITTI_NDISP = 192

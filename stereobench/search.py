@@ -1,8 +1,8 @@
 """Hyper-parameter search on training scenes only (never on the test split).
 
 * ``sgbm``:  random search over OpenCV StereoSGBM settings, then coordinate
-  descent from the best one (one parameter at a time, until nothing improves),
-  scored on train+val.
+  descent from the best one (one parameter at a time, at most three rounds,
+  stopping early when a round brings nothing), scored on train+val.
 * ``sgm``:   coarse grid over P1 / P2 / edge-aware P2 for the census SGM,
   then the same coordinate descent, train+val.
 * ``mccnn``: the same for SGM on the learned cost, val only (the network was
@@ -46,7 +46,7 @@ def sgbm_configs(n: int, seed: int = 0) -> list[SGBMParams]:
     }
     rng = random.Random(seed)
     seen = set()
-    out = [SGBMParams()]  # OpenCV-sample-like starting point
+    out = [SGBMParams()]  # common default (P1 = 8 bs^2, P2 = 32 bs^2, block 5, HH mode)
     seen.add(tuple(out[0].to_dict().items()))
     while len(out) < n:
         pen = rng.choice(space["pen"])
@@ -120,7 +120,10 @@ class Search:
                 print(f"{name} {i + 1}/{len(configs)}: best {self.best()[1]:.3f} % ({time.time() - self.t0:.0f}s)", flush=True)
 
     def coordinate_descent(self, space: dict, valid: Callable[[object], bool], max_rounds: int = 3) -> None:
-        """Change one parameter at a time from the current best; stop when a full round finds nothing better."""
+        """Change one parameter at a time from the current best, for at most ``max_rounds`` rounds.
+
+        Stops early when a full round finds nothing better.
+        """
         cur, cur_score = self.best()
         for rnd in range(max_rounds):
             improved = False

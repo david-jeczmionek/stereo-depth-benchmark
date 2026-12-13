@@ -14,7 +14,6 @@ MODES = {
     "sgbm": cv2.STEREO_SGBM_MODE_SGBM,  # 5 directions, single pass
     "hh": cv2.STEREO_SGBM_MODE_HH,  # full 8 directions
     "3way": cv2.STEREO_SGBM_MODE_SGBM_3WAY,
-    "hh4": cv2.STEREO_SGBM_MODE_HH4,
 }
 
 
@@ -42,7 +41,10 @@ def opencv_sgbm(left: np.ndarray, right: np.ndarray, ndisp: int, p: SGBMParams) 
     OpenCV leaves the first ``numDisparities`` columns undefined because the
     full disparity range does not fit there. Both images are padded on the
     left by that many replicated columns and the result is cropped, so SGBM
-    is scored on the whole image like the other methods.
+    is scored on the whole image like the other methods. ``numDisparities``
+    is ``ndisp`` rounded up to a multiple of 16 (an OpenCV requirement), so on
+    Middlebury scenes whose ``ndisp`` is not a multiple of 16 OpenCV searches
+    up to 15 more disparities than the own SGM.
     """
     nd = int(math.ceil(ndisp / 16) * 16)
     bs2 = p.block_size * p.block_size

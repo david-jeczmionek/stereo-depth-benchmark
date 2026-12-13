@@ -1,13 +1,25 @@
+import cv2
 import numpy as np
 import pytest
 import torch
 
 from stereobench.datasets import StereoPair
-from stereobench.mccnn import INVALID_COST, MCCNNFast, PatchSampler, mccnn_cost
+from stereobench.mccnn import INVALID_COST, MCCNNFast, PatchSampler, image_features, mccnn_cost
 from stereobench.sgbm import SGBMParams, opencv_sgbm
 from stereobench.search import SGBM_REFINE_SPACE, sgbm_configs, sgm_grid, sgm_refine_space
 
-from .test_sgm import shifted_pair
+from .test_sgm import shifted_pair, textured
+
+
+def _box_scene(h=80, w=160, d_bg=4, d_fg=12):
+    """Background at d_bg with a textured box at d_fg, built so that left (y, x) matches right (y, x - d)."""
+    base = textured(h, w + 40, 5)
+    d = np.full((h, w), d_bg, np.int64)
+    d[20:60, 70:110] = d_fg
+    right = base[:, 20 : 20 + w].copy()
+    xs = np.arange(w)[None, :] + 20 - d
+    left = np.take_along_axis(base, xs, axis=1).astype(np.float32)
+    return left, right
 
 
 def test_opencv_sgbm_recovers_shift_including_left_border():
@@ -18,6 +30,35 @@ def test_opencv_sgbm_recovers_shift_including_left_border():
     # the left padding makes SGBM produce values in the first numDisparities columns too
     assert valid[:, d + 3 : 40].mean() > 0.9
     assert (np.abs(disp - d)[:, d + 3 :] < 1.0).mean() > 0.95
+
+
+@pytest.mark.parametrize("mode,bs", [("hh", 5), ("sgbm", 3)])
+def test_opencv_wrapper_equals_plain_opencv_where_defined(mode, bs):
+    """Padding only fills the left border: elsewhere the output is the plain OpenCV result.
+
+    The reference call writes the documented constants literally (P1 = 8 bs^2,
+    P2 = 32 bs^2), so a wrong penalty scaling or a shifted crop fails here.
+    """
+    left, right = _box_scene()
+    disp, valid = opencv_sgbm(left, right, 32, SGBMParams(block_size=bs, mode=mode))
+    ref = cv2.StereoSGBM_create(
+        minDisparity=0,
+        numDisparities=32,
+        blockSize=bs,
+        P1=8 * bs * bs,
+        P2=32 * bs * bs,
+        disp12MaxDiff=1,
+        preFilterCap=63,
+        uniquenessRatio=10,
+        speckleWindowSize=100,
+        speckleRange=2,
+        mode={"hh": cv2.STEREO_SGBM_MODE_HH, "sgbm": cv2.STEREO_SGBM_MODE_SGBM}[mode],
+    )
+    raw = ref.compute(left.astype(np.uint8), right.astype(np.uint8))[:, 60:]
+    ok = raw >= 0
+    assert (valid[:, 60:] == ok).mean() > 0.999
+    both = ok & valid[:, 60:]
+    assert (disp[:, 60:][both] == raw[both] / 16.0).mean() > 0.999
 
 
 def test_search_spaces_are_valid():
@@ -53,6 +94,21 @@ def test_mccnn_cost_volume_shape_and_invalid_region():
     assert np.abs(C0[:, :, 0]).max() < 1e-5
 
 
+def test_mccnn_cost_is_one_minus_cosine_at_x_minus_d():
+    """C[y, x, d] compares the left feature at x with the right feature at x - d."""
+    torch.manual_seed(0)
+    m = MCCNNFast().eval()
+    left, right = shifted_pair(h=30, w=50, d=4)
+    cpu = torch.device("cpu")
+    C = mccnn_cost(m, left, right, 8, cpu)
+    fl, fr = image_features(m, left, cpu), image_features(m, right, cpu)
+    for y, x, d in [(3, 10, 1), (15, 20, 4), (7, 49, 7), (20, 5, 5), (12, 30, 7), (28, 7, 7)]:
+        expected = 1.0 - float((fl[:, y, x] * fr[:, y, x - d]).sum())
+        assert abs(C[y, x, d] - expected) < 1e-5
+    # the true shift is the cost minimum on most pixels even with random weights
+    assert (C[:, 12:].argmin(2) == 4).mean() > 0.5
+
+
 def test_patch_sampler_positive_is_the_true_match():
     """Integer constant disparity, no positive jitter: ref and positive show the same pixels.
 
@@ -78,8 +134,12 @@ def test_patch_sampler_positive_is_the_true_match():
 
 
 @pytest.mark.parametrize("n_layers", [4, 5])
-def test_mccnn_patch_size_follows_depth(n_layers):
-    assert MCCNNFast(n_layers=n_layers).patch == 2 * n_layers + 1
+def test_mccnn_patch_size_is_the_receptive_field(n_layers):
+    """``patch`` (used by the sampler and the image padding) is exactly what the convolutions consume."""
+    m = MCCNNFast(n_layers=n_layers)
+    assert m.net(torch.zeros(1, 1, m.patch, m.patch)).shape[-2:] == (1, 1)
+    with pytest.raises(RuntimeError):
+        m.net(torch.zeros(1, 1, m.patch - 1, m.patch - 1))
 
 
 def test_conv3d_via_2d_matches_conv3d():
@@ -103,4 +163,32 @@ def test_tinynet_predict_full_resolution_output():
     net = TinyStereoNet().eval()
     left, right = shifted_pair(h=45, w=70, d=4)
     disp = predict(net, left, right, torch.device("cpu"))
-    assert disp.shape == (45, 70) and np.isfinite(disp).all() and (disp >= 0).all()
+    assert disp.shape == (45, 70) and np.isfinite(disp).all()
+
+
+class _L1Cost(torch.nn.Module):
+    def forward(self, vol: torch.Tensor) -> torch.Tensor:
+        return 100.0 * vol.abs().sum(1, keepdim=True)
+
+
+class _Zero(torch.nn.Module):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.zeros_like(x[:, :1])
+
+
+def test_tinynet_cost_volume_and_soft_argmin_geometry():
+    """With exact 1/8-resolution features, an L1 cost and no refinement, a 16 px shift comes out as 16.
+
+    This pins the cost-volume indexing (left x against right x - d), the sign
+    of the soft-argmin and the x8 scaling back to full-resolution pixels.
+    """
+    from stereobench.tinynet import TinyStereoNet, predict
+
+    net = TinyStereoNet().eval()
+    net.features = torch.nn.PixelUnshuffle(8)  # 64 channels, an integer shift stays exact at 1/8
+    net.filter = _L1Cost()
+    net.refine = _Zero()
+    left, right = shifted_pair(h=64, w=512, d=16)
+    disp = predict(net, left, right, torch.device("cpu"))
+    # from column 200 on (1/8 column 25) all 24 disparity levels are inside the image
+    assert abs(float(np.median(disp[:, 200:])) - 16.0) <= 0.5

@@ -1,8 +1,10 @@
 # Exact versions of the environment that produced results/ and docs/images/
 # (Python 3.11.13, macOS arm64), from `pip freeze` of the repo .venv.
 #   python3.11 -m venv .venv && .venv/bin/pip install -r requirements-lock.txt
-# The same pins also resolve to Linux x86_64 wheels (pip dry run).
-# requirements.txt holds the readable lower bounds (used by CI with CPU-only torch).
+# The lock is exact for macOS arm64 only. On Linux, torch 2.15.0 from PyPI also
+# pulls CUDA packages that are not pinned here; for a CPU-only Linux install run
+#   .venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+# first, as CI does. requirements.txt holds the readable lower bounds.
 backports.zstd==1.9.0
 brotli==1.2.1
 contourpy==1.3.3

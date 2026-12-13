@@ -69,7 +69,7 @@ def read_kitti_disparity(src: str | Path | bytes) -> tuple[np.ndarray, np.ndarra
 
 
 def write_kitti_disparity(path: str | Path, disp: np.ndarray, valid: np.ndarray | None = None) -> None:
-    """Encode a disparity map in KITTI's 16-bit PNG format (used for fixtures and exports)."""
+    """Encode a disparity map in KITTI's 16-bit PNG format (the tests use it to build KITTI fixtures)."""
     disp = np.asarray(disp, dtype=np.float64)
     if valid is None:
         valid = np.isfinite(disp) & (disp > 0)
