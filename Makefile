@@ -13,13 +13,15 @@ export NUMBA_NUM_THREADS = $(THREADS)
 # Every step reruns from scratch (the committed results/ are overwritten).
 all: data search train eval figures
 
+# Exact versions behind the committed results; requirements.txt has the lower bounds.
 venv:
 	test -d .venv || python3.11 -m venv .venv
-	$(PY) -m pip install -r requirements.txt
+	$(PY) -m pip install -r requirements-lock.txt
 
 data:
 	$(PY) -m stereobench.download --data $(DATA)
 	$(PY) -m stereobench.prepare --data $(DATA)
+	$(PY) -m stereobench.datasets --data $(DATA) --results results
 
 search:
 	$(PY) -m stereobench.search sgbm --data $(DATA) --results results

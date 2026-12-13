@@ -15,6 +15,9 @@ MotorcycleE or the ETH3D ``_1l``/``_1s`` pairs always stay together):
 
 from __future__ import annotations
 
+import argparse
+import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,8 +33,26 @@ ETH3D_GROUPS = {
     "val": ["facade", "forest"],
     "test": ["electro", "terrace", "terrains"],
 }
-ETH3D_NDISP = 64  # ETH3D calib files set ndisp = width; true max GT disparity is 61.3 px
+# Disparity search range for ETH3D. Its calib files set ndisp to the image
+# width (700-940 px), far wider than the scenes need, so the range is derived
+# from the ground truth of the train and val pairs only (test pairs play no
+# part): their largest disparity is 61.3 px (val, forest_1s), and
+# disparity_search_range(61.3) = 64. The test pairs reach at most 46.0 px, so
+# no test pixel lies outside the range. `python -m stereobench.datasets`
+# writes these numbers to results/eth3d_disparity_range.json, and
+# tests/test_data.py recomputes the value from the data.
+ETH3D_NDISP = 64
 KITTI_NDISP = 192
+SEARCH_STEP = 16  # OpenCV StereoSGBM needs numDisparities divisible by 16
+
+
+def disparity_search_range(max_disparity: float, step: int = SEARCH_STEP) -> int:
+    """Number of integer disparities (0 .. n-1) to search so that ``max_disparity`` is inside.
+
+    Rounded up to a multiple of ``step`` so that OpenCV, which would round up
+    anyway, and the own SGM search exactly the same range.
+    """
+    return int(step * math.ceil((math.floor(max_disparity) + 1) / step))
 
 
 @dataclass
@@ -185,3 +206,64 @@ def load_split(data: Path, split: str, extra: bool = False) -> list[StereoPair]:
         pairs += load_middeval3(data)
     pairs += load_eth3d(data)
     return [p for p in pairs if split_of(p) in want]
+
+
+def eth3d_disparity_report(data: Path) -> dict:
+    """Largest ground-truth disparity per ETH3D pair, the range derived from train + val, and test coverage."""
+    rows = []
+    for p in load_eth3d(data):
+        d_all, d_noc = p.gt[p.mask_all], p.gt[p.mask_noc]
+        rows.append(
+            {
+                "pair": p.name,
+                "split": split_of(p),
+                "max_gt_disparity": float(np.max(d_all)),
+                "n_pixels_all": int(d_all.size),
+                "n_pixels_noc": int(d_noc.size),
+                # disparities above the largest searched one (ETH3D_NDISP - 1) cannot be found
+                "n_above_range_all": int((d_all > ETH3D_NDISP - 1).sum()),
+                "n_above_range_noc": int((d_noc > ETH3D_NDISP - 1).sum()),
+            }
+        )
+    fit = [r for r in rows if r["split"] in ("train", "val")]
+    test = [r for r in rows if r["split"] == "test"]
+    top = max(fit, key=lambda r: r["max_gt_disparity"])
+    top_test = max(test, key=lambda r: r["max_gt_disparity"])
+    n_all = sum(r["n_pixels_all"] for r in test)
+    n_noc = sum(r["n_pixels_noc"] for r in test)
+    above_all = sum(r["n_above_range_all"] for r in test)
+    above_noc = sum(r["n_above_range_noc"] for r in test)
+    return {
+        "rule": "range = smallest multiple of 16 above the largest train+val ground-truth disparity",
+        "train_val_max_disparity": top["max_gt_disparity"],
+        "train_val_max_pair": top["pair"],
+        "derived_ndisp": disparity_search_range(top["max_gt_disparity"]),
+        "used_ndisp": ETH3D_NDISP,
+        "largest_searched_disparity": ETH3D_NDISP - 1,
+        "test_max_disparity": top_test["max_gt_disparity"],
+        "test_max_pair": top_test["pair"],
+        "test_pixels_all": n_all,
+        "test_pixels_noc": n_noc,
+        "test_pixels_above_range_all": above_all,
+        "test_pixels_above_range_noc": above_noc,
+        "test_fraction_above_range_all": above_all / n_all,
+        "test_fraction_above_range_noc": above_noc / n_noc,
+        "pairs": rows,
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="derive the ETH3D disparity search range from the train + val pairs")
+    ap.add_argument("--data", type=Path, required=True)
+    ap.add_argument("--results", type=Path, default=Path("results"))
+    args = ap.parse_args(argv)
+    rep = eth3d_disparity_report(args.data)
+    args.results.mkdir(parents=True, exist_ok=True)
+    (args.results / "eth3d_disparity_range.json").write_text(json.dumps(rep, indent=2) + "\n")
+    print({k: v for k, v in rep.items() if k != "pairs"})
+    if rep["derived_ndisp"] != rep["used_ndisp"]:
+        raise SystemExit(f"ETH3D_NDISP is {ETH3D_NDISP}, but train + val give {rep['derived_ndisp']}")
+
+
+if __name__ == "__main__":
+    main()

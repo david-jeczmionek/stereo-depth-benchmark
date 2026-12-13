@@ -11,10 +11,10 @@ held-out pairs (all 15 MiddEval3 training pairs at quarter resolution and
 
 | method (test split) | Middlebury bad-2.0 noc | Middlebury D1 all | ETH3D bad-2.0 noc | ETH3D D1 all | EPE all, Mb / ETH3D (px) | runtime (ms / MP) |
 |---|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM, tuned | 13.49 | 16.27 | **8.09** | **6.08** | 3.08 / 1.99 | 302 |
-| Own census SGM, 8 paths | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 | 1019 |
-| MC-CNN cost + own SGM | **9.49** | **15.08** | 9.46 | 8.70 | 3.70 / 1.54 | 2236 |
-| TinyStereoNet (end-to-end) | 44.67 | 36.19 | 13.14 | 8.33 | 4.72 / 1.47 | 531 |
+| OpenCV SGBM, tuned | 13.49 | 16.27 | **8.09** | **6.08** | 3.08 / 1.99 | 385 |
+| Own census SGM, 8 paths | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 | 1415 |
+| MC-CNN cost + own SGM | **9.49** | **15.08** | 9.46 | 8.70 | 3.70 / 1.54 | 2797 |
+| TinyStereoNet (end-to-end) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 | 587 |
 
 Percentages of pixels, image-averaged; Middlebury errors are in
 quarter-resolution pixels. Runtime is the median over the 27 test pairs with
@@ -32,9 +32,6 @@ registration.
 ![bad-2.0 against ground-truth disparity](docs/images/error_vs_disparity.png)
 
 ![training curves](docs/images/training_curves.png)
-
-The TinyStereoNet validation values in the right panel were logged with an
-older inference (see Limitations); the test numbers above are not affected.
 
 ## What the numbers say
 
@@ -72,18 +69,20 @@ older inference (see Limitations); the test numbers above are not affected.
   7.34 % on train+val). On the test split this helps ETH3D (9.6 to 8.1 %) and
   hardly changes Middlebury (13.55 to 13.49 %).
 - **The end-to-end network is the weakest, mainly on Middlebury.** After
-  30 minutes (2,488 steps) on 22 pairs it has 44.7 % bad-2.0 on Middlebury
-  (9.5-13.6 % for the SGM variants) and is wrong on 70-100 % of the pixels
-  in every 10 px bin above 80 px. On ETH3D, with small disparities, it is
-  closer: few gross errors (D1 all 8.3 %, between census SGM at 7.9 % and
-  MC-CNN at 8.7 %) and the lowest EPE on all pixels (1.47 px), but imprecise
-  maps, with 33.9 % of non-occluded pixels off by more than 1 px against
-  15-20 % for the SGM variants. With 22 training pairs the learned *matching
-  cost* pays off and the learned full pipeline does not; the usual remedy,
-  synthetic pre-training (Scene Flow), was not part of this study.
-- **Speed.** OpenCV is about 3x faster than own SGM (0.30 vs 1.0 s per
+  30 minutes (2,682 steps) on 22 pairs its best validation bad-2.0 is 27.7 %
+  (the last step, which is the kept checkpoint). On the test split it has
+  44.9 % bad-2.0 on Middlebury (9.5-13.6 % for the SGM variants) and is wrong
+  on 73-100 % of the pixels in every 10 px bin above 80 px. On ETH3D, with
+  small disparities, it is closer: few gross errors (D1 all 8.3 %, between
+  census SGM at 7.9 % and MC-CNN at 8.7 %) and the lowest EPE on all pixels
+  (1.44 px), but imprecise maps, with 33.1 % of non-occluded pixels off by
+  more than 1 px against 15-20 % for the SGM variants. With 22 training
+  pairs the learned *matching cost* pays off and the learned full pipeline
+  does not; the usual remedy, synthetic pre-training (Scene Flow), was not
+  part of this study.
+- **Speed.** OpenCV is about 3.7x faster than own SGM (0.39 vs 1.42 s per
   megapixel, same 3 threads), which is expected from hand-written SIMD
-  against plain numba. The learned cost adds about 1.2 s/MP on top of SGM.
+  against plain numba. The learned cost adds about 1.4 s/MP on top of SGM.
 
 ### Full test results
 
@@ -91,27 +90,27 @@ Middlebury MiddEval3-Q (15 pairs):
 
 | method | bad-2.0 noc | bad-2.0 all | D1 noc | D1 all | bad-1.0 noc | EPE noc | EPE all | ms / MP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (untuned) | 13.55 | 19.32 | 11.30 | 16.44 | 18.00 | 2.21 | 3.30 | 353 |
-| OpenCV SGBM | 13.49 | 19.15 | 11.30 | 16.27 | 18.08 | 2.15 | 3.08 | 325 |
-| Census WTA | 25.61 | 31.25 | 22.56 | 27.93 | 31.58 | 4.06 | 5.35 | 176 |
-| Census SGM (4 paths) | 11.57 | 19.36 | 9.52 | 17.06 | 16.26 | 1.75 | 3.83 | 566 |
-| Census SGM (8 paths) | 11.19 | 18.99 | 9.10 | 16.68 | 15.89 | 1.75 | 3.86 | 1091 |
-| MC-CNN WTA | 14.36 | 20.45 | 12.26 | 17.94 | 19.08 | 2.27 | 3.65 | 1486 |
-| MC-CNN + SGM | 9.49 | 17.24 | 7.52 | 15.08 | 14.12 | 1.55 | 3.70 | 2360 |
-| TinyStereoNet (end-to-end) | 44.67 | 48.70 | 31.61 | 36.19 | 65.76 | 3.97 | 4.72 | 564 |
+| OpenCV SGBM (untuned) | 13.55 | 19.32 | 11.30 | 16.44 | 18.00 | 2.21 | 3.30 | 415 |
+| OpenCV SGBM | 13.49 | 19.15 | 11.30 | 16.27 | 18.08 | 2.15 | 3.08 | 421 |
+| Census WTA | 25.61 | 31.25 | 22.56 | 27.93 | 31.58 | 4.06 | 5.35 | 249 |
+| Census SGM (4 paths) | 11.57 | 19.36 | 9.52 | 17.06 | 16.26 | 1.75 | 3.83 | 912 |
+| Census SGM (8 paths) | 11.19 | 18.99 | 9.10 | 16.68 | 15.89 | 1.75 | 3.86 | 1874 |
+| MC-CNN WTA | 14.36 | 20.45 | 12.26 | 17.94 | 19.08 | 2.27 | 3.65 | 1708 |
+| MC-CNN + SGM | 9.49 | 17.24 | 7.52 | 15.08 | 14.12 | 1.55 | 3.70 | 3218 |
+| TinyStereoNet (end-to-end) | 44.91 | 48.91 | 31.81 | 36.36 | 65.95 | 3.96 | 4.70 | 664 |
 
 ETH3D two-view (12 pairs):
 
 | method | bad-2.0 noc | bad-2.0 all | D1 noc | D1 all | bad-1.0 noc | EPE noc | EPE all | ms / MP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (untuned) | 9.62 | 9.83 | 8.27 | 8.44 | 15.02 | 2.78 | 2.83 | 300 |
-| OpenCV SGBM | 8.09 | 8.44 | 5.87 | 6.08 | 15.35 | 1.94 | 1.99 | 269 |
-| Census WTA | 38.83 | 39.31 | 34.40 | 34.89 | 48.06 | 4.71 | 4.91 | 165 |
-| Census SGM (4 paths) | 11.48 | 13.11 | 8.25 | 9.95 | 20.00 | 1.31 | 1.74 | 559 |
-| Census SGM (8 paths) | 8.87 | 10.59 | 6.12 | 7.90 | 16.98 | 1.09 | 1.54 | 1009 |
-| MC-CNN WTA | 26.72 | 27.32 | 24.06 | 24.65 | 32.63 | 3.74 | 3.95 | 1409 |
-| MC-CNN + SGM | 9.46 | 11.20 | 6.90 | 8.70 | 15.83 | 1.09 | 1.54 | 2208 |
-| TinyStereoNet (end-to-end) | 13.14 | 14.17 | 7.26 | 8.33 | 33.92 | 1.28 | 1.47 | 503 |
+| OpenCV SGBM (untuned) | 9.62 | 9.83 | 8.27 | 8.44 | 15.02 | 2.78 | 2.83 | 329 |
+| OpenCV SGBM | 8.09 | 8.44 | 5.87 | 6.08 | 15.35 | 1.94 | 1.99 | 328 |
+| Census WTA | 38.83 | 39.31 | 34.40 | 34.89 | 48.06 | 4.71 | 4.91 | 192 |
+| Census SGM (4 paths) | 11.48 | 13.11 | 8.25 | 9.95 | 20.00 | 1.31 | 1.74 | 656 |
+| Census SGM (8 paths) | 8.87 | 10.59 | 6.12 | 7.90 | 16.98 | 1.09 | 1.54 | 1223 |
+| MC-CNN WTA | 26.72 | 27.32 | 24.06 | 24.65 | 32.63 | 3.74 | 3.95 | 1448 |
+| MC-CNN + SGM | 9.46 | 11.20 | 6.90 | 8.70 | 15.83 | 1.09 | 1.54 | 2575 |
+| TinyStereoNet (end-to-end) | 13.16 | 14.19 | 7.21 | 8.28 | 33.05 | 1.25 | 1.44 | 464 |
 
 `all_test` in `results/test_summary.json` pools both datasets.
 
@@ -120,12 +119,19 @@ ETH3D two-view (12 pairs):
 
 All methods see the same grayscale image pair. The matching-cost methods
 search the scene's disparity range (`ndisp` from the Middlebury calib files,
-64 for ETH3D, 192 for KITTI); TinyStereoNet always uses the 192 px range it
-was trained with (see below), which covers every test ground-truth disparity
-(the largest is 161 px, in Vintage). All return a dense map: pixels that the
-SGM pipelines reject in their left-right check are filled per row with the
-smaller (background) neighbour, the rule of the KITTI devkit. So every method
-is scored on exactly the same pixels.
+64 for ETH3D, 192 for KITTI). The ETH3D calib files set `ndisp` to the image
+width (700-940 px), so the range is derived from the ground truth of the ETH3D
+train and val pairs only: their largest disparity is 61.3 px (`forest_1s`,
+val), and 64 is the next multiple of 16 (OpenCV needs that step, and the own
+SGM then searches the same 0-63 px). The ETH3D test pairs reach at most 46.0
+px (`terrains_2s`), so none of their 2.86 million ground-truth pixels lies
+outside the range (`results/eth3d_disparity_range.json`, written by
+`python -m stereobench.datasets`). TinyStereoNet always uses the 192 px range it was
+trained with (see below), which covers every test ground-truth disparity (the
+largest is 161 px, in Vintage). All return a dense map: pixels that the SGM
+pipelines reject in their left-right check are filled per row with the smaller
+(background) neighbour, the rule of the KITTI devkit. So every method is
+scored on exactly the same pixels.
 
 **OpenCV StereoSGBM** (`stereobench/sgbm.py`). OpenCV 5.1 `StereoSGBM`. Both
 images are padded on the left by `numDisparities` columns before matching and
@@ -162,19 +168,23 @@ over each full image and the cost volume goes into the same SGM as the census
 cost, with its own P1 / P2 searched on the validation scenes only (the
 network has seen the training scenes, so their cost is optimistic).
 
-**Tiny end-to-end network** (`stereobench/tinynet.py`, StereoNet-style,
-271k parameters). Feature tower to 1/8 resolution, difference cost volume
-over 24 levels (0-184 px), four 3 x 3 x 3 convolutions with batch norm and a
-fifth down to one cost channel (each implemented exactly as three 2D
-convolutions, checked against `Conv3d` in the tests, because PyTorch `Conv3d`
-training was much slower on Apple MPS in a quick trial), soft-argmin,
-bilinear upsampling and a dilated residual refinement guided by the left
-image. Smooth-L1 loss on ground-truth pixels below 192 px, 256 x 512 crops,
-batch 4, photometric jitter, the `im1E` / `im1L` variants and vertical flips,
-same train / val split. At test time the network runs with the same 192 px
-range on every scene: its 3D convolutions zero-pad the disparity axis and the
-refinement input is the coarse disparity divided by that range, so a
-per-scene range would give it inputs it never saw in training.
+**Tiny end-to-end network** (`stereobench/tinynet.py`, StereoNet-style, 271k
+parameters). Feature tower to 1/8 resolution, difference cost volume over 24
+levels (0-184 px), four 3 x 3 x 3 convolutions with batch norm and a fifth
+down to one cost channel (each implemented exactly as three 2D convolutions,
+checked against `Conv3d` in the tests, because PyTorch `Conv3d` training was
+much slower on Apple MPS in a quick trial), soft-argmin, bilinear upsampling
+and a dilated residual refinement guided by the left image. Smooth-L1 loss on
+ground-truth pixels below 192 px, 256 x 512 crops, batch 4, photometric
+jitter, the `im1E` / `im1L` variants and vertical flips, same train / val
+split. Adam with learning rate 1e-3, warm-up and cosine decay planned over
+3,000 steps, seed 0, stopped after 30 minutes; every 250 steps and at the end
+the network is scored on the validation scenes with the same inference as at
+test time, and the checkpoint with the lowest validation bad-2.0 is kept. At
+test time the network runs with the same 192 px range on every scene: its 3D
+convolutions zero-pad the disparity axis and the refinement input is the
+coarse disparity divided by that range, so a per-scene range would give it
+inputs it never saw in training.
 
 **Metrics** (`stereobench/metrics.py`). Errors are absolute disparity errors
 in pixels at the evaluated resolution (quarter resolution for Middlebury, so
@@ -249,6 +259,10 @@ ground truth moved by +-1 px on 9 of 10 scenes.
 - **KITTI 2015**: decoding of known 16-bit PNG values (0 = no ground truth),
   a round trip, rejection of 8-bit files, extraction and loading of a synthetic
   `data_scene_flow.zip`, and a run of the whole `kitti` evaluation on it.
+- **ETH3D range**: the search-range rule (smallest multiple of 16 that
+  contains the largest disparity) on edge cases, and, as a data check, that
+  the train + val ground truth gives exactly `ETH3D_NDISP` = 64 and that no
+  test disparity is above 63 px.
 - **Data checks** (`tests/test_data.py`, local only): split sizes and no scene
   in two splits, nested masks, and the downsampled 2014 ground truth fitting
   the images better than the same ground truth shifted by +-1 px (on 9 of the
@@ -261,20 +275,22 @@ CI (`.github/workflows/ci.yml`) runs everything except the data checks on
 ## Quick start
 
 ```bash
-python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements-lock.txt
 make all          # download (~1.3 GB) -> prepare -> search -> train -> evaluate -> figures
 make test         # unit tests (the data tests run only if the data is present)
 ```
 
 `make all` writes data to `~/data/stereo-depth-benchmark` (change with
-`make all DATA=/path`; `make test` passes it on as `STEREO_DATA`, which is
-what a plain `pytest` run reads). The committed results were produced with
-Python 3.11, numpy 2.4.6, numba 0.68.1, OpenCV 5.1.0 and PyTorch 2.15.0. On a
-shared Apple M3 Pro (3 CPU threads plus the GPU) the steps took: download
-about 10 min, OpenCV search 8 min, census-SGM search 25 min, MC-CNN training
-25 min, its SGM search 12 min, TinyStereoNet training 30 min (fixed budget),
-evaluation a few minutes. Without Apple MPS the networks train on the CPU and
-are much slower.
+`make all DATA=/path`; `make test` passes it on as `STEREO_DATA`, which is what a
+plain `pytest` run reads). `requirements-lock.txt` pins every package to the
+version in the environment that produced the committed results (Python 3.11.13
+on macOS arm64; among them numpy 2.4.6, numba 0.68.1, OpenCV 5.1.0 and PyTorch
+2.15.0). `requirements.txt` only has lower bounds; CI installs it with
+CPU-only PyTorch. On a shared Apple M3 Pro (3 CPU threads plus the GPU) the
+steps took: download about 10 min, OpenCV search 8 min, census-SGM search 25
+min, MC-CNN training 25 min, its SGM search 12 min, TinyStereoNet training 30
+min (fixed budget), evaluation a few minutes. Without Apple MPS the networks
+train on the CPU and are much slower.
 
 **KITTI 2015.** The data sits behind a registration form on cvlibs.net, so
 it is not downloaded here. Download `data_scene_flow.zip` yourself, put it in
@@ -298,6 +314,7 @@ tests/          unit tests (CI) and data tests (local)
 results/        raw outputs: searches, training logs, per-image metrics, summaries
 docs/images/    figures in this README
 Makefile        make all / make kitti / make test
+requirements.txt / requirements-lock.txt   lower bounds / exact versions of the results run
 ```
 
 ## Limitations
@@ -311,14 +328,8 @@ Makefile        make all / make kitti / make test
   nothing else (no Scene Flow, no KITTI). Published MC-CNN and StereoNet
   results come from much more data and longer training; TinyStereoNet in
   particular was stopped by a 30-minute budget before its learning-rate
-  schedule finished.
-- **TinyStereoNet's validation curve uses an older inference.** Its logged
-  validation bad-2.0 (`results/tinynet_train_log.csv`, right panel of the
-  training-curve figure) and the checkpoint choice were computed while the
-  network was still run with each scene's `ndisp` instead of its 192 px
-  training range. The test numbers use the corrected inference; the network
-  was not retrained, so the checkpoint is the last training step, which was
-  also the best under the old score.
+  schedule finished. The budget is wall-clock time, so the number of steps
+  it reaches (2,682 here) depends on how busy the machine is.
 - **Searches hit range edges.** The census SGM optimum has P1 = 24, the top of
   the searched range, and the learned-cost SGM optimum sits at the edge for P2
   and tau and stopped after the maximum of three coordinate-descent rounds
@@ -331,14 +342,18 @@ Makefile        make all / make kitti / make test
   jobs running, 3 CPU threads for everything, and the MC-CNN features and cost
   volume and all of TinyStereoNet on the Apple GPU. OpenCV is hand-optimised
   SIMD C++; the own SGM is plain numba, so the speed gap says little about
-  the algorithms.
+  the algorithms. Two evaluation runs of the same code about an hour apart
+  differed by up to 1.7x (own 8-path SGM on Middlebury: 1.09 and 1.87 s/MP);
+  the tables are from the later, busier run.
 - **Hole filling shapes the "all" numbers.** All SGM-based methods are filled
   the same way (TinyStereoNet's output is dense without it), but a different
   filling rule (or scoring only valid pixels) would move the occluded-pixel
   results.
 - **Grayscale only**, and a fixed disparity range per scene for the SGM-based
-  methods (Middlebury calib files, 64 px for ETH3D), not estimated from the
-  images.
+  methods (Middlebury calib files; 64 px for ETH3D, set from the train and
+  val ground truth), not estimated from the images. A test scene with larger
+  disparities than any train or val scene would be clipped; on the ETH3D test
+  pairs this does not happen (largest 46.0 px).
 
 ## Data sources and licenses
 

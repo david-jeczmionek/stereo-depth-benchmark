@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from stereobench.datasets import ETH3D_GROUPS, MB2014_VAL, eth3d_group
+from stereobench.datasets import ETH3D_GROUPS, MB2014_VAL, disparity_search_range, eth3d_group
 from stereobench.datasets import _middeval3_group as mb_group
 from stereobench.download import MB2014_EXTRA_SCENES
 from stereobench.prepare import downsample_disparity, nonocc_full
@@ -56,3 +56,11 @@ def test_no_middeval3_scene_in_training_or_validation():
     assert len(test_scenes) == 12
     assert not test_scenes & {mb_group(s) for s in MB2014_EXTRA_SCENES}
     assert set(MB2014_VAL) < set(MB2014_EXTRA_SCENES)
+
+
+def test_disparity_search_range_covers_the_maximum_in_steps_of_16():
+    assert disparity_search_range(61.3) == 64  # searched disparities 0..63
+    assert disparity_search_range(63.0) == 64
+    assert disparity_search_range(63.9) == 64
+    assert disparity_search_range(64.0) == 80  # 64 itself would be outside 0..63
+    assert disparity_search_range(0.5) == 16

@@ -81,8 +81,8 @@
           "pooled_d1": 8.57439242114279,
           "pooled_bad2": 10.136815560500358,
           "pooled_epe": 2.773778600996757,
-          "runtime_ms_per_mpix_median": 300.0374193381821,
-          "runtime_s_per_image_median": 0.11668845800159033
+          "runtime_ms_per_mpix_median": 329.32737768021656,
+          "runtime_s_per_image_median": 0.11057860399887431
         },
         "all": {
           "epe": 2.8296794744078877,
@@ -105,8 +105,8 @@
           "pooled_d1": 6.1363366734858635,
           "pooled_bad2": 8.649516917298673,
           "pooled_epe": 1.9569208723518476,
-          "runtime_ms_per_mpix_median": 269.3095188308207,
-          "runtime_s_per_image_median": 0.10556752050615614
+          "runtime_ms_per_mpix_median": 327.6586215267953,
+          "runtime_s_per_image_median": 0.12159143699682318
         },
         "all": {
           "epe": 1.9871802013778221,
@@ -129,8 +129,8 @@
           "pooled_d1": 36.34589676295527,
           "pooled_bad2": 41.067925276264276,
           "pooled_epe": 4.911755126509471,
-          "runtime_ms_per_mpix_median": 164.75702342731472,
-          "runtime_s_per_image_median": 0.05600747900462011
+          "runtime_ms_per_mpix_median": 191.75879109220483,
+          "runtime_s_per_image_median": 0.06264377100160345
         },
         "all": {
           "epe": 4.91124802109797,
@@ -153,8 +153,8 @@
           "pooled_d1": 8.821178380349139,
           "pooled_bad2": 12.608472972542847,
           "pooled_epe": 1.3643016608555807,
-          "runtime_ms_per_mpix_median": 558.5465590022852,
-          "runtime_s_per_image_median": 0.21126750000257744
+          "runtime_ms_per_mpix_median": 656.1381490441341,
+          "runtime_s_per_image_median": 0.23880437500338303
         },
         "all": {
           "epe": 1.7374756639256255,
@@ -177,8 +177,8 @@
           "pooled_d1": 6.308359833677187,
           "pooled_bad2": 9.509922075967975,
           "pooled_epe": 1.1280719773779375,
-          "runtime_ms_per_mpix_median": 1008.747332294223,
-          "runtime_s_per_image_median": 0.4016317914938554
+          "runtime_ms_per_mpix_median": 1222.8051935172352,
+          "runtime_s_per_image_median": 0.4312088125006994
         },
         "all": {
           "epe": 1.5386986610423374,
@@ -201,8 +201,8 @@
           "pooled_d1": 25.972892969475655,
           "pooled_bad2": 28.96456236092745,
           "pooled_epe": 4.023532900863758,
-          "runtime_ms_per_mpix_median": 1409.4873465961732,
-          "runtime_s_per_image_median": 0.5023258329965756
+          "runtime_ms_per_mpix_median": 1448.1265762916023,
+          "runtime_s_per_image_median": 0.4775871875026496
         },
         "all": {
           "epe": 3.95078610509503,
@@ -225,8 +225,8 @@
           "pooled_d1": 7.280782596869728,
           "pooled_bad2": 10.235124843385139,
           "pooled_epe": 1.1499512404666412,
-          "runtime_ms_per_mpix_median": 2208.256160713834,
-          "runtime_s_per_image_median": 0.7398314169986406
+          "runtime_ms_per_mpix_median": 2574.6810182793265,
+          "runtime_s_per_image_median": 0.925625771007617
         },
         "all": {
           "epe": 1.5404494786783622,
@@ -241,26 +241,26 @@
       },
       "tinynet": {
         "noc": {
-          "epe": 1.2758123014008111,
-          "d1": 7.256740809441264,
-          "bad2": 13.137374453359213,
-          "bad1": 33.92448426912436,
+          "epe": 1.2489554900192947,
+          "d1": 7.205817975525758,
+          "bad2": 13.15951560134986,
+          "bad1": 33.04940941672139,
           "n_images": 12,
-          "pooled_d1": 7.374462156351546,
-          "pooled_bad2": 13.352013785001432,
-          "pooled_epe": 1.2912929937862005,
-          "runtime_ms_per_mpix_median": 502.6738526687333,
-          "runtime_s_per_image_median": 0.18427920850808732
+          "pooled_d1": 7.38082802603062,
+          "pooled_bad2": 13.494160761358014,
+          "pooled_epe": 1.2646776268708209,
+          "runtime_ms_per_mpix_median": 464.34710777370856,
+          "runtime_s_per_image_median": 0.1720552080005291
         },
         "all": {
-          "epe": 1.4667030311968603,
-          "d1": 8.334490201345703,
-          "bad2": 14.166244310749233,
-          "bad1": 34.768106236239326,
+          "epe": 1.4437987019904017,
+          "d1": 8.275255189744955,
+          "bad2": 14.193852309884058,
+          "bad1": 33.93853669000186,
           "n_images": 12,
-          "pooled_d1": 8.635915473260237,
-          "pooled_bad2": 14.55775201387335,
-          "pooled_epe": 1.5288970088829514
+          "pooled_d1": 8.63734895949877,
+          "pooled_bad2": 14.699247594540166,
+          "pooled_epe": 1.5054821132759162
         }
       }
     },
@@ -275,8 +275,8 @@
           "pooled_d1": 11.329117854524663,
           "pooled_bad2": 13.623805010229427,
           "pooled_epe": 2.212887104305425,
-          "runtime_ms_per_mpix_median": 352.8383464688593,
-          "runtime_s_per_image_median": 0.12089199999172706
+          "runtime_ms_per_mpix_median": 414.8740839098671,
+          "runtime_s_per_image_median": 0.14555329199356493
         },
         "all": {
           "epe": 3.302786964723417,
@@ -299,8 +299,8 @@
           "pooled_d1": 11.349208057556947,
           "pooled_bad2": 13.594040830121251,
           "pooled_epe": 2.1581405262365583,
-          "runtime_ms_per_mpix_median": 324.5504915247006,
-          "runtime_s_per_image_median": 0.11356670799432322
+          "runtime_ms_per_mpix_median": 421.1676169625468,
+          "runtime_s_per_image_median": 0.15115258400328457
         },
         "all": {
           "epe": 3.0822367286782173,
@@ -323,8 +323,8 @@
           "pooled_d1": 23.178972781980967,
           "pooled_bad2": 26.346148755087807,
           "pooled_epe": 4.154013251771046,
-          "runtime_ms_per_mpix_median": 176.16614375671006,
-          "runtime_s_per_image_median": 0.05933879199437797
+          "runtime_ms_per_mpix_median": 249.44888505795402,
+          "runtime_s_per_image_median": 0.08532995800487697
         },
         "all": {
           "epe": 5.354901679539245,
@@ -347,8 +347,8 @@
           "pooled_d1": 9.67833160265636,
           "pooled_bad2": 11.810268320496139,
           "pooled_epe": 1.7563772500874766,
-          "runtime_ms_per_mpix_median": 566.463119610599,
-          "runtime_s_per_image_median": 0.19101774999580812
+          "runtime_ms_per_mpix_median": 911.880065421418,
+          "runtime_s_per_image_median": 0.31137858299189247
         },
         "all": {
           "epe": 3.8281263185783367,
@@ -371,8 +371,8 @@
           "pooled_d1": 9.257624937187188,
           "pooled_bad2": 11.41855884462529,
           "pooled_epe": 1.751305194151352,
-          "runtime_ms_per_mpix_median": 1090.534517136707,
-          "runtime_s_per_image_median": 0.36287241699756123
+          "runtime_ms_per_mpix_median": 1874.485586321892,
+          "runtime_s_per_image_median": 0.5901630419975845
         },
         "all": {
           "epe": 3.8645379394690127,
@@ -395,8 +395,8 @@
           "pooled_d1": 12.558702608336791,
           "pooled_bad2": 14.698655614086004,
           "pooled_epe": 2.3091888410301755,
-          "runtime_ms_per_mpix_median": 1486.3343105698873,
-          "runtime_s_per_image_median": 0.5027851249906234
+          "runtime_ms_per_mpix_median": 1708.2350559492124,
+          "runtime_s_per_image_median": 0.5399982910021208
         },
         "all": {
           "epe": 3.6505219410180634,
@@ -419,8 +419,8 @@
           "pooled_d1": 7.554980230201068,
           "pooled_bad2": 9.555365704786343,
           "pooled_epe": 1.541075922810992,
-          "runtime_ms_per_mpix_median": 2359.666142988087,
-          "runtime_s_per_image_median": 0.7961256670096191
+          "runtime_ms_per_mpix_median": 3217.972592640392,
+          "runtime_s_per_image_median": 1.0299147080077091
         },
         "all": {
           "epe": 3.702010946115388,
@@ -435,26 +435,26 @@
       },
       "tinynet": {
         "noc": {
-          "epe": 3.967977068722631,
-          "d1": 31.612185257248992,
-          "bad2": 44.66554344093025,
-          "bad1": 65.76379140713283,
+          "epe": 3.959854819891625,
+          "d1": 31.809075154403487,
+          "bad2": 44.914774308838815,
+          "bad1": 65.95134199823607,
           "n_images": 15,
-          "pooled_d1": 30.456525122279317,
-          "pooled_bad2": 43.66036571592007,
-          "pooled_epe": 3.8603579084955366,
-          "runtime_ms_per_mpix_median": 563.6150177172321,
-          "runtime_s_per_image_median": 0.18225404199620243
+          "pooled_d1": 30.66066830604703,
+          "pooled_bad2": 43.871213881241665,
+          "pooled_epe": 3.8538854369465843,
+          "runtime_ms_per_mpix_median": 664.2841938231226,
+          "runtime_s_per_image_median": 0.21865475000231527
         },
         "all": {
-          "epe": 4.7211652062197675,
-          "d1": 36.19464414864745,
-          "bad2": 48.69672613042313,
-          "bad1": 68.47728145727885,
+          "epe": 4.6954310286373335,
+          "d1": 36.36365705064769,
+          "bad2": 48.90866230171464,
+          "bad1": 68.64829038507385,
           "n_images": 15,
-          "pooled_d1": 35.310367836092816,
-          "pooled_bad2": 47.969433123782984,
-          "pooled_epe": 4.7050543317929945
+          "pooled_d1": 35.462635275544535,
+          "pooled_bad2": 48.136332018464856,
+          "pooled_epe": 4.681386338387654
         }
       }
     },
@@ -466,8 +466,8 @@
           "bad2": 11.80121011140467,
           "bad1": 16.67511572919344,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 320.4207652623239,
-          "runtime_s_per_image_median": 0.12089199999172706
+          "runtime_ms_per_mpix_median": 358.62040256712214,
+          "runtime_s_per_image_median": 0.13818624999839813
         },
         "all": {
           "epe": 3.0925169690276255,
@@ -484,8 +484,8 @@
           "bad2": 11.089902761583666,
           "bad1": 16.865158444054856,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 301.9872545371196,
-          "runtime_s_per_image_median": 0.11116958300408442
+          "runtime_ms_per_mpix_median": 384.79783378769986,
+          "runtime_s_per_image_median": 0.14285145900794305
         },
         "all": {
           "epe": 2.595544938766931,
@@ -502,8 +502,8 @@
           "bad2": 31.485378905994818,
           "bad1": 38.90492390062777,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 167.2027129886494,
-          "runtime_s_per_image_median": 0.05887954100035131
+          "runtime_ms_per_mpix_median": 222.05280147064454,
+          "runtime_s_per_image_median": 0.07996775000356138
         },
         "all": {
           "epe": 5.1577222757875685,
@@ -520,8 +520,8 @@
           "bad2": 11.527854813604753,
           "bad1": 17.918654154506786,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 562.8705173400299,
-          "runtime_s_per_image_median": 0.19406941600027494
+          "runtime_ms_per_mpix_median": 711.7315199837053,
+          "runtime_s_per_image_median": 0.2814215830003377
         },
         "all": {
           "epe": 2.898948249843798,
@@ -538,8 +538,8 @@
           "bad2": 10.158382176727004,
           "bad1": 16.37125786310659,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 1018.9381823320863,
-          "runtime_s_per_image_median": 0.37398295899038203
+          "runtime_ms_per_mpix_median": 1414.7635165686295,
+          "runtime_s_per_image_median": 0.5206704159936635
         },
         "all": {
           "epe": 2.8308315935016006,
@@ -556,8 +556,8 @@
           "bad2": 19.856061014201007,
           "bad1": 25.104265646125896,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 1466.7808640364042,
-          "runtime_s_per_image_median": 0.5027851249906234
+          "runtime_ms_per_mpix_median": 1513.9675887470582,
+          "runtime_s_per_image_median": 0.5386013340030331
         },
         "all": {
           "epe": 3.783972680607826,
@@ -574,8 +574,8 @@
           "bad2": 9.472790232648409,
           "bad1": 14.878948478727457,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 2235.504276579261,
-          "runtime_s_per_image_median": 0.7680934999953024
+          "runtime_ms_per_mpix_median": 2796.576240187981,
+          "runtime_s_per_image_median": 0.9564670830004616
         },
         "all": {
           "epe": 2.7413169605878207,
@@ -587,19 +587,19 @@
       },
       "tinynet": {
         "noc": {
-          "epe": 2.771459394357378,
-          "d1": 20.787543280445558,
-          "bad2": 30.653023890898677,
-          "bad1": 51.612988234684614,
+          "epe": 2.7550106732817,
+          "d1": 20.874294186013387,
+          "bad2": 30.80132599439928,
+          "bad1": 51.32826085089622,
           "n_images": 27,
-          "runtime_ms_per_mpix_median": 530.5779737298764,
-          "runtime_s_per_image_median": 0.18225404199620243
+          "runtime_ms_per_mpix_median": 586.7672159296237,
+          "runtime_s_per_image_median": 0.19767587499518413
         },
         "all": {
-          "epe": 3.2747375728762527,
-          "d1": 23.812353505402232,
-          "bad2": 33.349845321679176,
-          "bad1": 53.49542580348351,
+          "epe": 3.2502611056831423,
+          "d1": 23.87992289024647,
+          "bad2": 33.47985786090104,
+          "bad1": 53.22173318726407,
           "n_images": 27
         }
       }

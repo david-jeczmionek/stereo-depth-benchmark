@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from stereobench.datasets import load_split, split_of
+from stereobench.datasets import ETH3D_NDISP, disparity_search_range, load_split, split_of
 
 DATA = Path(os.environ.get("STEREO_DATA", Path.home() / "data" / "stereo-depth-benchmark"))
 pytestmark = [
@@ -71,3 +71,11 @@ def test_masks_are_nested(splits):
             assert not (p.mask_noc & ~p.mask_all).any()
             assert np.isfinite(p.gt[p.mask_all]).all()
             assert np.nanmax(p.gt) < p.ndisp + 1
+
+
+def test_eth3d_range_comes_from_train_and_val_and_covers_test(splits):
+    """ETH3D_NDISP is derived from train + val ground truth only; the test pairs must still fit in it."""
+    fit = [p for s in ("train", "val") for p in splits[s] if p.dataset == "eth3d"]
+    assert disparity_search_range(max(float(np.nanmax(p.gt)) for p in fit)) == ETH3D_NDISP
+    test = [p for p in splits["test"] if p.dataset == "eth3d"]
+    assert max(float(np.nanmax(p.gt)) for p in test) <= ETH3D_NDISP - 1
