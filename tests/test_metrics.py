@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from stereobench.metrics import disparity_errors, disparity_to_depth, error_by_disparity, outlier_counts
+from stereobench.metrics import disparity_errors, error_by_disparity, outlier_counts
 
 
 def _case():
@@ -65,12 +65,17 @@ def test_error_by_disparity_bins():
     assert abs_sum.tolist() == pytest.approx([4.5, 5.0, 4.0])
 
 
-def test_disparity_to_depth():
-    # Middlebury-style: Z = f * B / (d + doffs)
-    z = disparity_to_depth(np.array([10.0, 0.0, -10.0]), focal_px=1000.0, baseline=100.0, doffs=10.0)
-    assert z[0] == pytest.approx(1000 * 100 / 20)
-    assert z[1] == pytest.approx(1000 * 100 / 10)
-    assert np.isinf(z[2])  # d + doffs = 0: point at infinity
-    # KITTI-style (doffs = 0): 721 px focal, 0.54 m baseline, 30 px -> ~12.98 m
-    assert disparity_to_depth(np.array([30.0]), 721.0, 0.54)[0] == pytest.approx(12.978, abs=1e-3)
-    assert np.isinf(disparity_to_depth(np.array([0.0]), 721.0, 0.54)[0])
+
+def test_bad05_threshold_and_pooled_count():
+    gt = np.full((1, 5), 10.0, np.float32)
+    pred = gt + np.array([[0.0, 0.5, 0.51, 1.0, 3.0]], np.float32)
+    mask = np.ones(gt.shape, bool)
+    e = disparity_errors(pred, gt, mask)
+    assert e["bad05"] == pytest.approx(60.0) and e["bad1"] == pytest.approx(20.0)  # > 0.5, not >= 0.5
+    assert outlier_counts(pred, gt, mask)["bad05"] == 3
+
+
+def test_error_by_disparity_leaves_out_ground_truth_beyond_the_bins():
+    gt = np.array([[5.0, 15.0, 25.0, 30.0]], np.float32)
+    n, _, _ = error_by_disparity(gt, gt, np.ones(gt.shape, bool), np.array([0.0, 10.0, 20.0, 30.0]))
+    assert n.tolist() == [1, 1, 1]  # 30 px lies on the open upper edge; the caller checks coverage

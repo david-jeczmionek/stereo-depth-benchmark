@@ -61,6 +61,14 @@ def test_opencv_wrapper_equals_plain_opencv_where_defined(mode, bs):
     assert (disp[:, 60:][both] == raw[both] / 16.0).mean() > 0.999
 
 
+def test_opencv_zero_disparity_is_valid():
+    """OpenCV marks rejected pixels with a negative value; a true disparity of 0 is a valid result."""
+    left = textured(60, 160, 3)
+    disp, valid = opencv_sgbm(left, left.copy(), 16, SGBMParams())
+    assert valid[:, 20:].mean() > 0.95
+    assert np.abs(disp[:, 20:]).max() < 0.5
+
+
 def test_search_spaces_are_valid():
     cfgs = sgbm_configs(20, seed=0)
     assert len(cfgs) == 20
@@ -105,6 +113,9 @@ def test_mccnn_cost_is_one_minus_cosine_at_x_minus_d():
     for y, x, d in [(3, 10, 1), (15, 20, 4), (7, 49, 7), (20, 5, 5), (12, 30, 7), (28, 7, 7)]:
         expected = 1.0 - float((fl[:, y, x] * fr[:, y, x - d]).sum())
         assert abs(C[y, x, d] - expected) < 1e-5
+    for d in range(1, 8):  # every disparity of the volume, on one row
+        expected = 1.0 - np.asarray((fl[:, 15, 10:] * fr[:, 15, 10 - d : 50 - d]).sum(0))
+        assert np.abs(C[15, 10:, d] - expected).max() < 1e-5
     # the true shift is the cost minimum on most pixels even with random weights
     assert (C[:, 12:].argmin(2) == 4).mean() > 0.5
 
@@ -192,3 +203,39 @@ def test_tinynet_cost_volume_and_soft_argmin_geometry():
     disp = predict(net, left, right, torch.device("cpu"))
     # from column 200 on (1/8 column 25) all 24 disparity levels are inside the image
     assert abs(float(np.median(disp[:, 200:])) - 16.0) <= 0.5
+
+
+def test_tinynet_loss_ignores_pixels_without_usable_ground_truth():
+    """nan ground truth and disparities at or beyond the cost-volume range add nothing to the loss."""
+    from stereobench.tinynet import MAX_DISP, masked_loss
+
+    G = torch.tensor([[[10.0, float("nan"), float(MAX_DISP), 250.0]]])
+    coarse = torch.tensor([[[12.0, 500.0, 0.0, 0.0]]])
+    refined = torch.tensor([[[10.5, -500.0, 0.0, 0.0]]])
+    # one valid pixel: smooth-L1 of 2.0 is 1.5, of 0.5 is 0.125
+    assert float(masked_loss(coarse, refined, G)) == pytest.approx(1.625)
+    just_inside = torch.tensor([[[10.0, float(MAX_DISP) - 0.5]]])
+    assert float(masked_loss(torch.tensor([[[10.0, 0.0]]]), torch.tensor([[[10.0, 0.0]]]), just_inside)) > 100
+    none = torch.full((1, 1, 4), float("nan"))
+    assert float(masked_loss(coarse, refined.requires_grad_(), none)) == 0.0
+
+
+def test_tinynet_predict_calls_the_network_and_returns_its_refined_output():
+    """predict must run the network at the training range and crop the padding off its refined output."""
+    from stereobench.tinynet import MAX_DISP, predict
+
+    seen = {}
+
+    class Stub(torch.nn.Module):
+        def forward(self, lt, rt, max_disp):
+            seen["shape"], seen["max_disp"] = tuple(lt.shape), max_disp
+            h, w = lt.shape[-2:]
+            coarse = torch.full((1, h, w), -1.0)
+            ref = torch.arange(h * w, dtype=torch.float32).reshape(1, h, w)
+            return coarse, ref
+
+    left, right = shifted_pair(h=45, w=70, d=4)
+    out = predict(Stub(), left, right, torch.device("cpu"))
+    assert seen["max_disp"] == MAX_DISP and seen["shape"][0] == 1
+    assert out.shape == (45, 70) and out[0, 0] == 0.0 and out[1, 0] == seen["shape"][-1]  # padded width, cropped output
+    assert (out >= 0).all()  # the coarse output (-1) is not the one returned

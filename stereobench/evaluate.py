@@ -2,14 +2,18 @@
 
 Outputs (``<split>`` is ``test``, ``kitti``, ``train`` or ``val``):
 
-* ``<split>_per_image.csv``          one row per pair x method x region
+* ``<split>_per_image.csv``          one row per pair x method x region (``noc``, ``all``,
+  and ``inview``: every ground-truth pixel whose true match lies inside the right image)
 * ``<split>_summary.json``           image-averaged metrics, pixel-pooled D1, runtime
 * ``<split>_error_vs_disparity.csv`` bad-2.0 and mean error per ground-truth disparity bin
 * predictions (float16 ``.npz``) in ``--cache`` for the figures, outside the repo
 
 Runtime is wall-clock per pair (cost + aggregation + post-processing, image
-already in memory) divided by the image size in megapixels; warm-up runs on
-a small crop exclude JIT compilation.
+already in memory) divided by the image size in megapixels. A warm-up run on a
+small crop compiles the numba code. Methods that run on a GPU are also called
+once untimed on each full pair, because the GPU backend sets up its kernels
+per input shape and most test pairs are the first of their shape; the second
+call is the one that is timed.
 """
 
 from __future__ import annotations
@@ -32,8 +36,31 @@ BIN_EDGES = {
     "middeval3": np.arange(0, 201, 10.0),
     "mb2014": np.arange(0, 201, 10.0),
     "eth3d": np.arange(0, 65, 4.0),
-    "kitti2015": np.arange(0, 201, 10.0),
+    "kitti2015": np.arange(0, 261, 10.0),  # the 16-bit PNG encoding ends just below 256 px
 }
+REGIONS = ("noc", "all", "inview")
+
+
+def region_masks(pair: StereoPair) -> dict[str, np.ndarray]:
+    """Evaluation masks. ``inview`` drops the pixels whose true match is left of the right image.
+
+    No matcher can find those from image evidence, so their score reflects
+    only how a method fills its left border.
+    """
+    x = np.arange(pair.shape[1], dtype=np.float32)[None, :]
+    inview = pair.mask_all & (x - np.nan_to_num(pair.gt) >= 0)
+    return {"noc": pair.mask_noc, "all": pair.mask_all, "inview": inview}
+
+
+def time_call(m: Method, pair: StereoPair) -> tuple[np.ndarray, float]:
+    """Disparity map and wall-clock seconds of one call (the second one for GPU methods)."""
+    if m.device is not None:
+        m(pair)  # untimed: per-shape kernel set-up of the GPU backend
+    sync_device(m.device)
+    t0 = time.perf_counter()
+    disp = m(pair)
+    sync_device(m.device)
+    return disp, time.perf_counter() - t0
 
 
 def warm_up(methods: list[Method], pair: StereoPair) -> None:
@@ -53,10 +80,12 @@ def warm_up(methods: list[Method], pair: StereoPair) -> None:
         m(small)
 
 
-def evaluate(data: Path, split: str, results: Path, weights: Path, cache: Path | None, only: list[str] | None) -> dict:
+def evaluate(
+    data: Path, split: str, results: Path, weights: Path, cache: Path | None, only: list[str] | None, allow_missing: bool = False
+) -> dict:
     set_threads()
+    methods = build_methods(results, weights, only, allow_missing)  # stops here if weights are missing
     pairs = load_split(data, split)
-    methods = build_methods(results, weights, only)
     print(f"{split}: {len(pairs)} pairs, methods: {[m.key for m in methods]}", flush=True)
     warm_up(methods, pairs[0])
 
@@ -67,13 +96,9 @@ def evaluate(data: Path, split: str, results: Path, weights: Path, cache: Path |
         preds = {}
         mpix = pair.shape[0] * pair.shape[1] / 1e6
         for m in methods:
-            sync_device(m.device)
-            t0 = time.perf_counter()
-            disp = m(pair)
-            sync_device(m.device)
-            sec = time.perf_counter() - t0
+            disp, sec = time_call(m, pair)
             preds[m.key] = disp
-            for region, mask in (("noc", pair.mask_noc), ("all", pair.mask_all)):
+            for region, mask in region_masks(pair).items():
                 e = disparity_errors(disp, pair.gt, mask)
                 rows.append(
                     {
@@ -94,6 +119,8 @@ def evaluate(data: Path, split: str, results: Path, weights: Path, cache: Path |
                     acc[k] += v
             edges = BIN_EDGES[pair.dataset]
             n, bad, abs_sum = error_by_disparity(disp, pair.gt, pair.mask_noc, edges)
+            if int(n.sum()) != int(pair.mask_noc.sum()):
+                raise ValueError(f"{pair.name}: disparity bins up to {edges[-1]:.0f} px do not cover the ground truth")
             key = (pair.dataset, m.key)
             if key not in bins:
                 bins[key] = [np.zeros(len(edges) - 1) for _ in range(3)]
@@ -102,7 +129,7 @@ def evaluate(data: Path, split: str, results: Path, weights: Path, cache: Path |
         if cache is not None:
             cache.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(cache / f"{split}_{pair.name}.npz", **{k: v.astype(np.float16) for k, v in preds.items()})
-        line = "  ".join(f"{k}={r['bad2']:.1f}" for k, r in ((r["method"], r) for r in rows[-2 * len(methods) :: 2]))
+        line = "  ".join(f"{k}={r['bad2']:.1f}" for k, r in ((r["method"], r) for r in rows[-len(REGIONS) * len(methods) :: len(REGIONS)]))
         print(f"[{i + 1}/{len(pairs)}] {pair.dataset}/{pair.name} bad-2 noc: {line}", flush=True)
 
     results.mkdir(parents=True, exist_ok=True)
@@ -126,7 +153,7 @@ def evaluate(data: Path, split: str, results: Path, weights: Path, cache: Path |
     pooled_key = f"all_{split}"  # every pair of the split, all datasets together
     for ds in datasets + [pooled_key]:
         for m in methods:
-            for region in ("noc", "all"):
+            for region in REGIONS:
                 sel = [r for r in rows if r["method"] == m.key and r["region"] == region and (ds == pooled_key or r["dataset"] == ds)]
                 if not sel:
                     continue
@@ -153,9 +180,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--results", type=Path, default=Path("results"))
     ap.add_argument("--weights", type=Path, default=Path("weights"))
     ap.add_argument("--cache", type=Path, default=None)
-    ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--only", nargs="*", default=None, help="method keys to run (default: all eight)")
+    ap.add_argument("--allow-missing", action="store_true", help="skip learned methods whose weight file is missing instead of stopping")
     args = ap.parse_args(argv)
-    s = evaluate(args.data, args.split, args.results, args.weights, args.cache, args.only)
+    s = evaluate(args.data, args.split, args.results, args.weights, args.cache, args.only, args.allow_missing)
     for ds, per in s["results"].items():
         print(f"\n{ds}")
         for mk, r in per.items():

@@ -1,21 +1,28 @@
-# One-command reproduction: `make all` (download -> prepare -> search -> train -> evaluate -> stats -> figures).
+# One-command reproduction: `make all` (download -> prepare -> search -> train -> evaluate ->
+# train-fit (scores on the training scenes) -> vertical-shift test -> stats -> figures).
+# The trained weights are committed, so `make data eval train-fit vshift stats figures` reproduces
+# every table without training.
 # Data lives outside the repo; override with `make all DATA=/path/to/data`.
 DATA    ?= $(HOME)/data/stereo-depth-benchmark
 PY      ?= .venv/bin/python
+PYTHON  ?= python3.11
+# Optional PyTorch wheel index for `make venv`, e.g. https://download.pytorch.org/whl/cpu on Linux.
+TORCH_INDEX ?=
 CACHE   ?= $(DATA)/predictions
 THREADS ?= 3
 export STEREO_THREADS = $(THREADS)
 export OMP_NUM_THREADS = $(THREADS)
 export NUMBA_NUM_THREADS = $(THREADS)
 
-.PHONY: all venv data search train eval train-fit stats figures test kitti clean
+.PHONY: all venv data search train eval train-fit vshift stats figures test kitti clean
 
-# Every step reruns from scratch (the committed results/ are overwritten).
-all: data search train eval train-fit stats figures
+# Every step reruns from scratch (the committed results/ and weights/ are overwritten).
+all: data search train eval train-fit vshift stats figures
 
 # Exact versions behind the committed results; requirements.txt has the lower bounds.
 venv:
-	test -d .venv || python3.11 -m venv .venv
+	test -d .venv || $(PYTHON) -m venv .venv
+	if [ -n "$(TORCH_INDEX)" ]; then $(PY) -m pip install torch==2.15.0 --index-url $(TORCH_INDEX); fi
 	$(PY) -m pip install -r requirements-lock.txt
 
 data:
@@ -28,7 +35,7 @@ search:
 	$(PY) -m stereobench.search sgm --data $(DATA) --results results
 
 # Training length is a step count, so results do not depend on the hardware's speed (CPU-only
-# training takes many hours). TinyStereoNet: cosine schedule planned over 3,000 steps, stopped
+# training was not run and is expected to take many hours). TinyStereoNet: cosine schedule planned over 3,000 steps, stopped
 # at 2,682, where the 30-minute budget of the committed run ended.
 train:
 	$(PY) -m stereobench.mccnn --data $(DATA) --out weights/mccnn.pt --results results
@@ -41,6 +48,10 @@ eval:
 # How well the methods fit their own training scenes (results/train_*).
 train-fit:
 	$(PY) -m stereobench.evaluate --data $(DATA) --split train --results results --weights weights --only sgbm census_sgm mccnn_sgm tinynet
+
+# Right image of the three perfectly rectified test pairs shifted vertically (results/vshift_*.csv).
+vshift:
+	$(PY) -m stereobench.vshift --data $(DATA) --results results --weights weights
 
 stats:
 	$(PY) -m stereobench.stats --results results --split test

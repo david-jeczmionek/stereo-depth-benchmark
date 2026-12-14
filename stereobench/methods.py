@@ -8,6 +8,7 @@ interpolation), so all are scored on exactly the same pixels.
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -36,12 +37,35 @@ def _params(results: Path, name: str) -> dict | None:
     return json.loads(p.read_text())["params"] if p.exists() else None
 
 
-def build_methods(results: Path, weights_dir: Path, only: list[str] | None = None) -> list[Method]:
-    """Methods with the parameters found by ``stereobench.search``.
+CLASSICAL_KEYS = ["sgbm_default", "sgbm", "census_wta", "census_sgm4", "census_sgm"]
+WEIGHT_FILE = {"mccnn_wta": "mccnn.pt", "mccnn_sgm": "mccnn.pt", "tinynet": "tinynet.pt"}
+ALL_KEYS = CLASSICAL_KEYS + list(WEIGHT_FILE)
 
-    Missing search results fall back to defaults so the code still runs, but
-    ``make all`` always runs the search first.
+
+def build_methods(results: Path, weights_dir: Path, only: list[str] | None = None, allow_missing: bool = False) -> list[Method]:
+    """The methods named in ``only`` (default: all eight), with the parameters found by ``stereobench.search``.
+
+    Stops with a clear message when a wanted learned method has no weight
+    file, so that an evaluation can never silently write results for fewer
+    methods than asked for. ``allow_missing`` turns that into a warning and
+    skips those methods. Missing search results fall back to defaults so the
+    code still runs, but ``make all`` always runs the search first.
     """
+    wanted = list(only) if only else ALL_KEYS
+    unknown = [k for k in wanted if k not in ALL_KEYS]
+    if unknown:
+        raise SystemExit(f"unknown method keys {unknown}; known: {ALL_KEYS}")
+    missing = {k: weights_dir / WEIGHT_FILE[k] for k in wanted if k in WEIGHT_FILE and not (weights_dir / WEIGHT_FILE[k]).exists()}
+    if missing:
+        files = sorted({str(f) for f in missing.values()})
+        msg = f"weight file(s) missing: {files}, needed by {sorted(missing)}. Run `make train`, or restore the committed weights/ folder."
+        if not allow_missing:
+            raise SystemExit(msg + " Pass --allow-missing to evaluate without these methods.")
+        print(f"WARNING: {msg} Skipping these methods.", file=sys.stderr, flush=True)
+        wanted = [k for k in wanted if k not in missing]
+    if not wanted:
+        raise SystemExit("no method left to evaluate")
+
     sgbm_p = SGBMParams(**(_params(results, "sgbm") or {}))
     sgm_p = SGMParams(**(_params(results, "sgm") or {}))
     sgm4_p = SGMParams(**{**sgm_p.to_dict(), "paths": 4})
@@ -70,7 +94,7 @@ def build_methods(results: Path, weights_dir: Path, only: list[str] | None = Non
     ]
 
     mccnn_w = weights_dir / "mccnn.pt"
-    if mccnn_w.exists():
+    if {"mccnn_wta", "mccnn_sgm"} & set(wanted):
         from .mccnn import load_model, mccnn_cost
 
         model, device = load_model(mccnn_w)
@@ -93,12 +117,10 @@ def build_methods(results: Path, weights_dir: Path, only: list[str] | None = Non
         ]
 
     tiny_w = weights_dir / "tinynet.pt"
-    if tiny_w.exists():
+    if "tinynet" in wanted:
         from .tinynet import load_tinynet, predict
 
         net, device = load_tinynet(tiny_w)
         methods.append(Method("tinynet", "TinyStereoNet (end-to-end)", lambda p: predict(net, p.left, p.right, device), device=device))
 
-    if only:
-        methods = [m for m in methods if m.key in only]
-    return methods
+    return [m for m in methods if m.key in wanted]

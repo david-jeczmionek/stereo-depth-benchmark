@@ -98,3 +98,21 @@ def test_disparity_search_range_covers_the_maximum_in_steps_of_16():
     assert disparity_search_range(63.9) == 64
     assert disparity_search_range(64.0) == 80  # 64 itself would be outside 0..63
     assert disparity_search_range(0.5) == 16
+
+
+def test_downsample_keeps_blocks_that_are_exactly_half_valid():
+    d = np.full((4, 8), 40.0, np.float32)
+    d[:2, 4:] = np.inf  # second block: 8 of 16 valid
+    d[:3, :4] = np.inf  # first block: 4 of 16 valid
+    q = downsample_disparity(d, 4)
+    assert np.isinf(q[0, 0]) and q[0, 1] == pytest.approx(10.0)
+
+
+def test_nonocc_threshold_is_inclusive():
+    """A left-right ground-truth difference of exactly 1 px still counts as visible in both views."""
+    d0 = np.full((1, 12), 2.0, np.float32)
+    d1 = np.full((1, 12), 2.0, np.float32)
+    d1[0, 4] = 3.0  # seen from x = 6: difference exactly 1.0
+    d1[0, 5] = 3.5  # seen from x = 7: difference 1.5
+    vis = nonocc_full(d0, d1)
+    assert vis[0, 6] and not vis[0, 7]

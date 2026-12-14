@@ -193,3 +193,30 @@ def test_external_cost_volume_plugs_in():
     C[:, :, d] = 0.1
     out = sgm_from_cost(C, np.zeros((H, W), np.float32), SGMParams(P1=0.05, P2=0.5))
     assert (np.abs(out.raw - d) < 0.5).mean() > 0.99
+
+
+def test_lr_check_threshold_is_inclusive():
+    """A left-right difference of exactly the threshold passes; anything above is rejected."""
+    dL = np.full((1, 8), 2.0, np.float32)
+    dR = np.full((1, 8), 2.0, np.float32)
+    dR[0, 2] = 3.0  # read by x = 4: difference exactly 1.0
+    dR[0, 3] = 3.25  # read by x = 5: difference 1.25
+    ok = lr_check(dL, dR, np.float32(1.0))
+    assert ok[0, 4] and not ok[0, 5]
+    assert not ok[0, :2].any()  # x - d < 0
+
+
+def _spike_cost(h=9, w=12, nd=8):
+    """Cost volume whose minimum is disparity 2 everywhere except one pixel at disparity 6."""
+    C = np.full((h, w, nd), 10.0, np.float32)
+    C[:, :, 2] = 0.0
+    C[4, 6, 2], C[4, 6, 6] = 10.0, 0.0
+    return C
+
+
+def test_median_filter_removes_a_single_pixel_outlier():
+    C = _spike_cost()
+    guide = np.zeros(C.shape[:2], np.float32)
+    kept = sgm_from_cost(C, guide, SGMParams(paths=0, median=0, lr_thresh=0)).disp
+    gone = sgm_from_cost(C, guide, SGMParams(paths=0, median=3, lr_thresh=0)).disp
+    assert kept[4, 6] == pytest.approx(6.0) and gone[4, 6] == pytest.approx(2.0)

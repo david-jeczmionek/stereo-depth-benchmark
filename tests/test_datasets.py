@@ -85,3 +85,17 @@ def test_split_of_every_dataset(name, dataset, group, split):
 def test_split_of_unknown_eth3d_location_raises():
     with pytest.raises(KeyError):
         split_of(_stub("courtyard_1l", "eth3d", "courtyard"))
+
+
+def test_rectification_report_reads_the_calib_residuals(tmp_path):
+    from stereobench.datasets import middeval3_rectification_report
+
+    root = tmp_path / "middeval3" / "MiddEval3" / "trainingQ"
+    base = "cam0=[100 0 2; 0 100 1.5; 0 0 1]\ndoffs=0\nbaseline=100\nwidth=4\nheight=3\nndisp=16\n"
+    _write_scene(root / "Teddy", root / "Teddy", base)  # no dyavg / dymax: perfectly rectified
+    _write_scene(root / "Pipes", root / "Pipes", base + "dyavg=0.324\ndymax=1.298\n")
+    _write_scene(root / "Piano", root / "Piano", base + "dyavg=0.1\ndymax=0.5\n")
+    rep = middeval3_rectification_report(tmp_path)
+    assert rep["perfect_pairs"] == ["Teddy"] and rep["n_pairs"] == 3
+    assert rep["imperfect_dyavg_min_px"] == pytest.approx(0.1) and rep["imperfect_dyavg_max_px"] == pytest.approx(0.324)
+    assert rep["dymax_max_px"] == pytest.approx(1.298) and rep["dymax_max_pair"] == "Pipes"

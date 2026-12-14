@@ -1,4 +1,4 @@
-"""OpenCV StereoSGBM wrapper with the same dense output convention as our SGM."""
+"""OpenCV StereoSGBM wrapper with the same dense output convention as the census SGM."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def opencv_sgbm(left: np.ndarray, right: np.ndarray, ndisp: int, p: SGBMParams) 
     is scored on the whole image like the other methods. ``numDisparities``
     is ``ndisp`` rounded up to a multiple of 16 (an OpenCV requirement), so on
     Middlebury scenes whose ``ndisp`` is not a multiple of 16 OpenCV searches
-    up to 15 more disparities than the own SGM.
+    up to 15 more disparities than the census SGM.
     """
     nd = int(math.ceil(ndisp / 16) * 16)
     bs2 = p.block_size * p.block_size

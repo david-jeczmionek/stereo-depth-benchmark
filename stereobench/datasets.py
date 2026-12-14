@@ -50,7 +50,7 @@ def disparity_search_range(max_disparity: float, step: int = SEARCH_STEP) -> int
     """Number of integer disparities (0 .. n-1) to search so that ``max_disparity`` is inside.
 
     Rounded up to a multiple of ``step`` so that OpenCV, which would round up
-    anyway, and the own SGM search exactly the same range.
+    anyway, and the census SGM search exactly the same range.
     """
     return int(step * math.ceil((math.floor(max_disparity) + 1) / step))
 
@@ -252,8 +252,32 @@ def eth3d_disparity_report(data: Path) -> dict:
     }
 
 
+def middeval3_rectification_report(data: Path) -> dict:
+    """Residual vertical disparity of every MiddEval3 pair, as listed in its calib file.
+
+    ``dyavg`` and ``dymax`` are the average and the largest absolute vertical
+    disparity in pixels at the evaluated (quarter) resolution; a calib file
+    without them belongs to a perfectly rectified pair.
+    """
+    rows = []
+    for p in load_middeval3(data):
+        dyavg, dymax = float(p.calib.get("dyavg", 0.0)), float(p.calib.get("dymax", 0.0))
+        rows.append({"pair": p.name, "dyavg_px": dyavg, "dymax_px": dymax, "perfect": dyavg == 0.0 and dymax == 0.0})
+    imperfect = [r for r in rows if not r["perfect"]]
+    return {
+        "source": "dyavg / dymax in MiddEval3/trainingQ/<pair>/calib.txt (quarter-resolution pixels)",
+        "n_pairs": len(rows),
+        "perfect_pairs": [r["pair"] for r in rows if r["perfect"]],
+        "imperfect_dyavg_min_px": min(r["dyavg_px"] for r in imperfect),
+        "imperfect_dyavg_max_px": max(r["dyavg_px"] for r in imperfect),
+        "dymax_max_px": max(r["dymax_px"] for r in imperfect),
+        "dymax_max_pair": max(imperfect, key=lambda r: r["dymax_px"])["pair"],
+        "pairs": rows,
+    }
+
+
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="derive the ETH3D disparity search range from the train + val pairs")
+    ap = argparse.ArgumentParser(description="write the ETH3D disparity search range and the MiddEval3 rectification residuals")
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--results", type=Path, default=Path("results"))
     args = ap.parse_args(argv)
@@ -261,6 +285,9 @@ def main(argv: list[str] | None = None) -> None:
     args.results.mkdir(parents=True, exist_ok=True)
     (args.results / "eth3d_disparity_range.json").write_text(json.dumps(rep, indent=2) + "\n")
     print({k: v for k, v in rep.items() if k != "pairs"})
+    rect = middeval3_rectification_report(args.data)
+    (args.results / "middeval3_rectification.json").write_text(json.dumps(rect, indent=2) + "\n")
+    print({k: v for k, v in rect.items() if k != "pairs"})
     if rep["derived_ndisp"] != rep["used_ndisp"]:
         raise SystemExit(f"ETH3D_NDISP is {ETH3D_NDISP}, but train + val give {rep['derived_ndisp']}")
 

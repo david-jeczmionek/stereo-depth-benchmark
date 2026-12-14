@@ -83,6 +83,22 @@ def test_kitti_extract_and_load(tmp_path):
     assert split_of(p) == "test"
 
 
+def test_kitti_interrupted_extraction_is_repaired(tmp_path):
+    """Missing and truncated files are extracted again on the next run."""
+    root = tmp_path / "kitti2015"
+    root.mkdir()
+    _write_kitti_fixture(root / "data_scene_flow.zip")
+    assert extract_kitti(tmp_path)
+    (root / "training" / "image_3" / "000001_10.png").unlink()
+    (root / "training" / "disp_noc_0" / "000002_10.png").write_bytes(b"cut")
+    import shutil
+
+    shutil.rmtree(root / "training" / "image_2")
+    assert extract_kitti(tmp_path)
+    assert len(load_kitti2015(tmp_path)) == 3
+    assert sum(1 for _ in (root / "training").rglob("*.png")) == 12
+
+
 def test_kitti_extract_missing_archive(tmp_path):
     assert extract_kitti(tmp_path) is False
 

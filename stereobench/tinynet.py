@@ -202,6 +202,19 @@ class CropSampler:
         return (torch.from_numpy(np.stack(L))[:, None], torch.from_numpy(np.stack(R))[:, None], torch.from_numpy(np.stack(G)))
 
 
+def masked_loss(coarse: torch.Tensor, refined: torch.Tensor, G: torch.Tensor, max_disp: int = MAX_DISP) -> torch.Tensor:
+    """Sum of the smooth-L1 losses of both outputs over pixels with ground truth below ``max_disp``.
+
+    Pixels without ground truth (``nan``) or beyond the range the cost volume
+    can represent contribute nothing.
+    """
+    valid = torch.isfinite(G) & (G < max_disp)
+    if not valid.any():
+        return refined.sum() * 0.0
+    gt = torch.where(valid, G, torch.zeros_like(G))
+    return F.smooth_l1_loss(coarse[valid], gt[valid]) + F.smooth_l1_loss(refined[valid], gt[valid])
+
+
 def val_bad2(net: TinyStereoNet, pairs: list[StereoPair], device: torch.device) -> float:
     net.eval()
     v = float(np.mean([disparity_errors(predict(net, p.left, p.right, device), p.gt, p.mask_noc)["bad2"] for p in pairs]))
@@ -243,13 +256,8 @@ def train(
         w.writerow(["iter", "train_loss", "val_bad2_noc", "lr", "elapsed_s"])
         for it in range(1, last + 1):
             L, R, G = (t.to(device) for t in sampler.batch(batch))
-            valid = torch.isfinite(G) & (G < MAX_DISP)
-            gt = torch.where(valid, G, torch.zeros_like(G))
             coarse, refined = net(L, R, MAX_DISP)
-            if valid.any():
-                loss = F.smooth_l1_loss(coarse[valid], gt[valid]) + F.smooth_l1_loss(refined[valid], gt[valid])
-            else:
-                loss = refined.sum() * 0.0
+            loss = masked_loss(coarse, refined, G)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()

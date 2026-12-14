@@ -1,4 +1,4 @@
-"""Standard stereo error metrics and the disparity-to-depth conversion.
+"""Standard stereo error metrics.
 
 All errors are absolute disparity errors in pixels *at the evaluated
 resolution* (quarter resolution for Middlebury, native for ETH3D/KITTI).
@@ -6,7 +6,9 @@ resolution* (quarter resolution for Middlebury, native for ETH3D/KITTI).
 * EPE      mean absolute disparity error
 * D1       KITTI 2015 outlier rate: error > 3 px AND > 5 % of the true disparity
 * bad-2.0  share of pixels with error > 2 px (Middlebury style)
-* bad-1.0  share of pixels with error > 1 px
+* bad-1.0  share of pixels with error > 1 px (ETH3D's default threshold)
+* bad-0.5  share of pixels with error > 0.5 px (at quarter resolution this is
+           MiddEval3's default of 2 px at full resolution)
 
 Percentages are returned in [0, 100].
 """
@@ -15,7 +17,7 @@ from __future__ import annotations
 
 import numpy as np
 
-METRICS = ("epe", "d1", "bad2", "bad1")
+METRICS = ("epe", "d1", "bad2", "bad1", "bad05")
 
 
 def disparity_errors(pred: np.ndarray, gt: np.ndarray, mask: np.ndarray) -> dict[str, float]:
@@ -23,7 +25,7 @@ def disparity_errors(pred: np.ndarray, gt: np.ndarray, mask: np.ndarray) -> dict
     mask = mask & np.isfinite(gt)
     n = int(mask.sum())
     if n == 0:
-        return {"epe": float("nan"), "d1": float("nan"), "bad2": float("nan"), "bad1": float("nan"), "n": 0}
+        return {**{k: float("nan") for k in METRICS}, "n": 0}
     p = pred[mask].astype(np.float64)
     g = gt[mask].astype(np.float64)
     if not np.all(np.isfinite(p)):
@@ -34,6 +36,7 @@ def disparity_errors(pred: np.ndarray, gt: np.ndarray, mask: np.ndarray) -> dict
         "d1": float(100.0 * np.mean((err > 3.0) & (err > 0.05 * g))),
         "bad2": float(100.0 * np.mean(err > 2.0)),
         "bad1": float(100.0 * np.mean(err > 1.0)),
+        "bad05": float(100.0 * np.mean(err > 0.5)),
         "n": n,
     }
 
@@ -48,6 +51,7 @@ def outlier_counts(pred: np.ndarray, gt: np.ndarray, mask: np.ndarray) -> dict[s
         "d1": int(np.sum((err > 3.0) & (err > 0.05 * g))),
         "bad2": int(np.sum(err > 2.0)),
         "bad1": int(np.sum(err > 1.0)),
+        "bad05": int(np.sum(err > 0.5)),
         "abs_err_sum": float(err.sum()),
     }
 
@@ -55,7 +59,11 @@ def outlier_counts(pred: np.ndarray, gt: np.ndarray, mask: np.ndarray) -> dict[s
 def error_by_disparity(
     pred: np.ndarray, gt: np.ndarray, mask: np.ndarray, edges: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Per GT-disparity bin: pixel count, bad-2.0 count and summed absolute error."""
+    """Per GT-disparity bin: pixel count, bad-2.0 count and summed absolute error.
+
+    Pixels whose ground truth lies outside ``edges`` are not counted; the
+    caller checks that the bins cover the data.
+    """
     mask = mask & np.isfinite(gt)
     g = gt[mask]
     err = np.abs(pred[mask] - g)
@@ -67,17 +75,3 @@ def error_by_disparity(
     abs_sum = np.bincount(idx[ok], weights=err[ok], minlength=nb)
     return n, bad, abs_sum
 
-
-def disparity_to_depth(disp: np.ndarray, focal_px: float, baseline: float, doffs: float = 0.0) -> np.ndarray:
-    """Depth Z = f * B / (d + doffs), in the unit of ``baseline``.
-
-    ``doffs`` is the x-difference of the two principal points (Middlebury
-    calib files give it; for KITTI and ETH3D it is 0). Non-positive
-    ``d + doffs`` has no finite depth and maps to ``inf``.
-    A disparity error dd turns into a depth error of about Z^2 / (f B) * dd,
-    so the same pixel error costs far more depth accuracy at long range.
-    """
-    denom = np.asarray(disp, dtype=np.float64) + doffs
-    with np.errstate(divide="ignore", invalid="ignore"):
-        z = np.where(denom > 0, focal_px * baseline / denom, np.inf)
-    return z

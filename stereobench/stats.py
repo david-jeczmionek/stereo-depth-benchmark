@@ -13,8 +13,16 @@ metric and region) this writes
   scene-level bootstrap, so its intervals treat the 12 pairs as independent
   and are optimistic;
 * how many pairs each method wins, and an exact two-sided sign test;
+* an exact sign-flip permutation test of the mean difference, over pairs
+  and over scenes (all signs within one scene or location flip together).
+  With 3 ETH3D locations the scene-level p-value cannot go below 0.25;
+* for datasets with too few scenes for a bootstrap, the mean difference in
+  each scene or location (``cluster_mean_diffs``);
 * the pair whose removal changes the difference most, and both means
   without it.
+
+Percentile intervals from 12 to 15 pairs are somewhat too narrow, and the
+contrasts are not adjusted for multiplicity: the table is descriptive.
 
 Output: ``results/<split>_paired.csv``.
 """
@@ -23,7 +31,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
+import json
 import math
+import warnings
 from collections import defaultdict
 from pathlib import Path
 
@@ -40,7 +51,16 @@ ABLATIONS = [
     ("mccnn_wta", "census_wta"),
 ]
 CONTRASTS = [(a, b) for i, a in enumerate(HEADLINE) for b in HEADLINE[i + 1 :]] + ABLATIONS
-METRICS = [("bad2", "noc"), ("bad2", "all"), ("d1", "all"), ("epe", "all"), ("bad1", "noc")]
+METRICS = [
+    ("bad2", "noc"),
+    ("bad2", "all"),
+    ("d1", "all"),
+    ("epe", "all"),
+    ("bad1", "noc"),
+    ("bad05", "noc"),
+    ("bad2", "inview"),
+    ("epe", "inview"),
+]
 N_BOOT = 10000
 SEED = 0
 MIN_CLUSTERS = 10  # below this a cluster bootstrap is not meaningful
@@ -80,6 +100,24 @@ def sign_test_p(wins_a: int, wins_b: int) -> float:
     return min(1.0, 2 * tail)
 
 
+def sign_flip_p(diff: np.ndarray, clusters: np.ndarray | None = None) -> float:
+    """Exact two-sided sign-flip permutation p-value of the mean of ``diff``.
+
+    Under the null hypothesis each paired difference is as likely positive as
+    negative, so every pattern of sign flips is enumerated (2^n patterns; n is
+    at most 15 here). With ``clusters`` all pairs of one cluster flip together.
+    """
+    if clusters is None:
+        units = diff.astype(np.float64)
+    else:
+        units = np.array([diff[clusters == c].sum() for c in sorted(set(clusters))], np.float64)
+    if len(units) > 20:
+        raise ValueError("exact enumeration is meant for at most 20 units")
+    signs = np.array(list(itertools.product((1.0, -1.0), repeat=len(units))))
+    stat = np.abs(signs @ units)
+    return float(np.mean(stat >= abs(units.sum()) - 1e-12))
+
+
 def compare(a: np.ndarray, b: np.ndarray, names: list[str], clusters: np.ndarray | None) -> dict:
     """Paired statistics of A - B over the pairs in ``names`` (same order in ``a`` and ``b``)."""
     diff = a - b
@@ -100,8 +138,15 @@ def compare(a: np.ndarray, b: np.ndarray, names: list[str], clusters: np.ndarray
     }
     out["ties"] = n - out["a_lower"] - out["b_lower"]
     out["sign_test_p"] = sign_test_p(out["a_lower"], out["b_lower"])
-    if clusters is not None and len(set(clusters)) >= MIN_CLUSTERS:
-        out["ci95_scene_lo"], out["ci95_scene_hi"] = bootstrap_ci(diff, clusters)
+    out["perm_p"] = sign_flip_p(diff)
+    out["perm_p_scene"] = float("nan")
+    out["cluster_mean_diffs"] = ""
+    if clusters is not None:
+        out["perm_p_scene"] = sign_flip_p(diff, clusters)
+        if len(set(clusters)) >= MIN_CLUSTERS:
+            out["ci95_scene_lo"], out["ci95_scene_hi"] = bootstrap_ci(diff, clusters)
+        else:  # too few scenes for an interval: list them instead
+            out["cluster_mean_diffs"] = "; ".join(f"{c} {diff[clusters == c].mean():+.2f}" for c in sorted(set(clusters)))
     if n > 2:
         loo = np.array([np.delete(diff, i).mean() for i in range(n)])
         k = int(np.argmax(np.abs(loo - diff.mean())))
@@ -122,10 +167,15 @@ def paired_table(rows: list[dict]) -> list[dict]:
     val: dict = defaultdict(dict)  # (dataset, method, region, metric) -> {pair: value}
     for r in rows:
         for metric, region in METRICS:
-            if r["region"] == region:
+            if r["region"] == region and metric in r:
                 val[(r["dataset"], r["method"], region, metric)][r["pair"]] = float(r[metric])
     out = []
     for ds in sorted({r["dataset"] for r in rows}):
+        present = {r["method"] for r in rows if r["dataset"] == ds}
+        absent = sorted({m for pair in CONTRASTS for m in pair} - present)
+        if absent:
+            dropped = sum(1 for ma, mb in CONTRASTS if ma in absent or mb in absent)
+            warnings.warn(f"{ds}: no rows for {absent}; {dropped} of {len(CONTRASTS)} contrasts are left out", stacklevel=2)
         for metric, region in METRICS:
             for ma, mb in CONTRASTS:
                 va, vb = val.get((ds, ma, region, metric)), val.get((ds, mb, region, metric))
@@ -136,6 +186,38 @@ def paired_table(rows: list[dict]) -> list[dict]:
                 b = np.array([vb[n] for n in names])
                 clusters = np.array([scene_of(ds, n) for n in names])
                 out.append({"dataset": ds, "metric": metric, "region": region, "method_a": ma, "method_b": mb, **compare(a, b, names, clusters)})
+    return out
+
+
+def rectification_split(rows: list[dict], perfect: set[str]) -> list[dict]:
+    """Mean bad-2.0 noc difference of the headline contrasts on perfectly and imperfectly rectified MiddEval3 pairs."""
+    val: dict = defaultdict(dict)
+    for r in rows:
+        if r["dataset"] == "middeval3" and r["region"] == "noc":
+            val[r["method"]][r["pair"]] = float(r["bad2"])
+    out = []
+    for ma, mb in CONTRASTS:
+        if ma not in HEADLINE or mb not in HEADLINE or ma not in val or mb not in val:
+            continue
+        names = sorted(set(val[ma]) & set(val[mb]))
+        for label, group in (("perfect", [n for n in names if n in perfect]), ("imperfect", [n for n in names if n not in perfect])):
+            if not group:
+                continue
+            d = np.array([val[ma][n] - val[mb][n] for n in group])
+            out.append(
+                {
+                    "rectification": label,
+                    "method_a": ma,
+                    "method_b": mb,
+                    "n_pairs": len(group),
+                    "mean_a": float(np.mean([val[ma][n] for n in group])),
+                    "mean_b": float(np.mean([val[mb][n] for n in group])),
+                    "mean_diff": float(d.mean()),
+                    "a_lower": int((d < 0).sum()),
+                    "b_lower": int((d > 0).sum()),
+                    "pair_diffs": "; ".join(f"{n} {x:+.2f}" for n, x in zip(group, d)),
+                }
+            )
     return out
 
 
@@ -159,6 +241,11 @@ def main(argv: list[str] | None = None) -> None:
     out = args.results / f"{args.split}_paired.csv"
     write(table, out)
     print(f"{len(table)} contrasts written to {out}")
+    rect = args.results / "middeval3_rectification.json"
+    if args.split == "test" and rect.exists():
+        split = rectification_split(rows, set(json.loads(rect.read_text())["perfect_pairs"]))
+        if split:
+            write(split, args.results / "test_rectification_split.csv")
     for r in table:
         if r["metric"] == "bad2" and r["region"] == "noc" and r["method_b"] in HEADLINE and r["method_a"] in HEADLINE:
             print(

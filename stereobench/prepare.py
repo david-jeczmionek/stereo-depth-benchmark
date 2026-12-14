@@ -179,19 +179,26 @@ def extract_eth3d(data: Path) -> None:
 
 
 def extract_kitti(data: Path) -> bool:
-    """Extract the KITTI 2015 training split if the user supplied the archive."""
+    """Extract the KITTI 2015 training split if the user supplied the archive.
+
+    Like the other extractors this repairs an interrupted run: every wanted
+    member that is missing or has the wrong size is extracted again.
+    """
     root = data / "kitti2015"
     zpath = root / "data_scene_flow.zip"
     if not zpath.exists():
         return False
-    if (root / "training" / "disp_occ_0").exists():
-        return True
     keep = ("training/image_2/", "training/image_3/", "training/disp_noc_0/", "training/disp_occ_0/")
+    n_done = 0
     with zipfile.ZipFile(zpath) as z:
-        for n in z.namelist():
-            if n.startswith(keep) and n.endswith("_10.png"):
-                z.extract(n, root)
-    print("kitti2015: extracted training split")
+        for info in z.infolist():
+            if not (info.filename.startswith(keep) and info.filename.endswith("_10.png")):
+                continue
+            if not _is_complete(root, [(info.filename, info.file_size)]):
+                z.extract(info, root)
+                n_done += 1
+    if n_done:
+        print(f"kitti2015: extracted {n_done} training files")
     return True
 
 
