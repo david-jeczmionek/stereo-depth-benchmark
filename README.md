@@ -19,10 +19,10 @@ own training scenes either.
 
 | method (test split) | Middlebury bad-2.0 noc | Middlebury D1 all | ETH3D bad-2.0 noc | ETH3D D1 all | EPE all, Middlebury / ETH3D (px) | runtime (ms / MP) |
 |---|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (tuned) | 13.49 | 16.27 | 8.09 | 6.08 | 3.08 / 1.99 | 385 |
-| Census SGM (8 paths) | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 | 1415 |
-| MC-CNN + SGM | **9.49** | 15.08 | 9.46 | 8.70 | 3.70 / 1.54 | 2797 |
-| TinyStereoNet (end-to-end) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 | 587 |
+| OpenCV SGBM (tuned) | 13.49 | 16.27 | 8.09 | 6.08 | 3.08 / 1.99 | 331 |
+| Census SGM (8 paths) | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 | 1691 |
+| MC-CNN + SGM | **9.49** | 15.08 | 9.46 | 8.70 | 3.70 / 1.54 | 2467 |
+| TinyStereoNet (end-to-end) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 | 248 |
 
 Percentages of pixels, image-averaged; Middlebury errors are in
 quarter-resolution pixels. **Bold** marks the only column whose lowest mean is
@@ -155,12 +155,13 @@ pairs where a method has the lower error; both come from
   learned *matching cost* pays off on Middlebury (not on ETH3D); the learned
   full pipeline does not, and synthetic pre-training (Scene Flow, Mayer et
   al. 2016), the usual remedy, was not part of this study.
-- **Speed.** OpenCV is about 3.7x faster than own SGM (0.39 vs 1.42 s per
-  megapixel). Both ran under the same 3-thread cap, but OpenCV's 8-path
-  MODE_HH (the tuned setting) has no multi-threaded code path, so it ran on
+- **Speed.** OpenCV is about 5x faster than own SGM (0.33 vs 1.69 s per
+  megapixel, median over the 27 test pairs). Both ran under the same
+  3-thread cap, but OpenCV's 8-path MODE_HH (the tuned setting) has no
+  multi-threaded code path, so it ran on
   one core while the numba SGM used all three; per core the gap is larger.
-  That is expected from hand-written SIMD C++ against plain numba. The learned
-  cost adds about 1.4 s/MP on top of SGM.
+  That is expected from hand-written SIMD C++ against plain numba. MC-CNN + SGM
+  takes 2.47 s/MP at the median.
 
 Full metric tables for all eight methods on both datasets: [docs/RESULTS.md](docs/RESULTS.md).
 
