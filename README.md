@@ -242,56 +242,56 @@ CI (`.github/workflows/ci.yml`) runs everything except the data checks on
 
 ## Quick start
 
+Prerequisites: Python 3.11 or newer (the lock file was made with 3.11.13), `make`,
+`git`, about 3 GB of free disk (1.4 GB data, 0.9 GB virtual environment). Tested on macOS
+arm64 (Apple M3 Pro) and, for the unit tests, on Ubuntu in CI. No GPU needed to
+reproduce the tables (the trained networks are committed); training uses CUDA or
+Apple MPS if present, else the CPU, where it takes many hours. No credentials,
+no Docker. Set `PYTHON=/path/to/python3.11` if `python3.11` is not on your PATH.
+
 ```bash
-make venv         # python3.11 -m venv .venv, then pip install -r requirements-lock.txt
-make all          # download (~1.3 GB) -> prepare -> search -> train -> evaluate -> stats -> figures
-make test         # unit tests (the data tests run only if the data is present)
-make data eval train-fit vshift stats figures   # every table and figure from the committed weights, no training
+git clone https://github.com/david-jeczmionek/stereo-depth-benchmark.git
+cd stereo-depth-benchmark
+make venv        # creates .venv, installs requirements-lock.txt (about 1 min)
+make test        # unit tests; the 5 data tests are skipped until the data is present
+make data        # downloads about 1.3 GB from the official servers, unpacks, splits
+make eval train-fit vshift stats figures   # every table and figure, no training
 ```
 
-The two trained networks are committed (`weights/mccnn.pt`, 0.6 MB, and
-`weights/tinynet.pt`, 1.1 MB), so the evaluation reruns without training.
-SHA-256:
+`make all` repeats everything from the raw download, including the parameter
+searches and both trainings (about 2 h on the Apple M3 Pro). Data goes to
+`~/data/stereo-depth-benchmark` (change with `DATA=/path`; `make test` passes it on
+as `STEREO_DATA`). Reruns overwrite `results/` and `docs/images/`: accuracy columns
+reproduce exactly on the same machine type, but the runtime columns change with the
+machine and its load (a rerun gave 1342 instead of 1691 ms/MP for census SGM on
+Middlebury). `git checkout results` restores the committed files.
+
+### Reproducing the results
+
+Times were measured with 3 threads on the Apple M3 Pro (`THREADS=3`, the default),
+except the download, search and training rows, which are from the earlier run
+that produced the committed results (`results/*_train.json` hold the training times).
+
+| result | command | time | needs |
+|---|---|---|---|
+| headline table, Middlebury and ETH3D columns (`results/test_summary.json`) | `make eval` | about 2 min | data (1.3 GB), committed weights |
+| paired intervals, "lower on k of n" (`results/test_paired.csv`) | `make stats` | 8 s | `make eval` |
+| fit on training scenes (`results/train_summary.json`) | `make train-fit` | 1 min | data |
+| vertical-shift test (`results/vshift_*.csv`) | `make vshift` | 14 s | data |
+| all figures in `docs/images/` | `make figures` | about 5 min | `make eval` |
+| download, unpack, split | `make data` | about 10 min | 1.3 GB download |
+| parameter searches (SGBM, census SGM, MC-CNN + SGM) | `make search`, then the search line of `make train` | 8, 25 and 12 min | data |
+| retraining MC-CNN and TinyStereoNet | `make train` | 25 and 30 min on the GPU; many hours on CPU | data |
+| KITTI 2015 (not run) | `make kitti` | not measured | manual registration download |
+
+The committed weights have these SHA-256 sums (`shasum -a 256 weights/*.pt`):
 
 ```
 3c045cc3b5d395873a7d88f6b75f436f907a72804917269e72438bad634c8aa1  weights/mccnn.pt
 c4cf3436f0a507f3760c9e3aa441a299535d2f1e9d151928c3e71996cf2f7e59  weights/tinynet.pt
 ```
 
-`make eval` stops with an error if a weight file is missing; `--allow-missing`
-on `python -m stereobench.evaluate` scores the classical methods only.
-
-`make all` writes data to `~/data/stereo-depth-benchmark` (change with
-`make all DATA=/path`; `make test` passes it on as `STEREO_DATA`, which is what a
-plain `pytest` run reads). `requirements-lock.txt` pins every package to the
-version in the environment that produced the committed results (Python 3.11.13
-on macOS arm64; among them numpy 2.4.6, numba 0.68.1, OpenCV 5.1.0 and PyTorch
-2.15.0). The lock is exact for macOS arm64 only: on Linux, PyTorch from PyPI
-also pulls CUDA packages that are not pinned, so for a CPU-only install run
-`.venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu`
-before the lock file, as CI does with `requirements.txt` (lower bounds only).
-
-The networks train on CUDA if it is available, else on Apple MPS, else on the
-CPU. Training length is a fixed number of steps (MC-CNN 40,000; TinyStereoNet
-2,682 of a 3,000-step schedule), so the schedule is the same on any hardware;
-numbers from another device are not guaranteed to be bit-identical, and on a
-CPU alone training takes many hours. `--time-limit-min` adds an optional
-wall-clock cap; if it stops a run early, the script warns and records
-`stopped_by_time_limit` in `results/*_train.json`. On a shared Apple M3 Pro
-(3 CPU threads plus the GPU) the steps took: download about 10 min, OpenCV
-search 8 min, census-SGM search 25 min, MC-CNN training 25 min, its SGM search
-12 min, TinyStereoNet training 30 min, evaluation a few minutes. A
-`make data` that was interrupted is repaired by running it again (archives are
-checked member by member).
-
-**KITTI 2015.** The data sits behind a registration form on cvlibs.net, so
-it is not downloaded here. Download `data_scene_flow.zip` yourself, put it in
-`~/data/stereo-depth-benchmark/kitti2015/`, then run `make kitti`. It extracts
-the 200 training pairs (frame `_10`, `disp_noc_0` as "noc", `disp_occ_0` as
-"all"), evaluates every method with the parameters and weights from
-`make all` and writes `results/kitti_*.{json,csv}` plus two figures. The
-loader is tested on a synthetic archive in KITTI's 16-bit PNG format
-(`tests/test_io.py`).
+Environment, device and KITTI details are in [docs/REPRODUCING.md](docs/REPRODUCING.md).
 
 ## Repository layout
 
@@ -305,7 +305,7 @@ stereobench/
 tests/          unit tests (CI) and data tests (local)
 results/        raw outputs: searches, training logs, per-image metrics, summaries, paired statistics
 weights/        the two trained networks (1.7 MB, SHA-256 in Quick start)
-docs/           METHOD.md, RESULTS.md, VALIDATION.md; images/ holds the figures
+docs/           METHOD.md, RESULTS.md, VALIDATION.md, REPRODUCING.md; images/ holds the figures
 Makefile        make venv / make all / make kitti / make test
 requirements.txt / requirements-lock.txt   lower bounds / exact versions of the results run
 ```
