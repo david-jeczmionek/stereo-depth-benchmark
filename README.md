@@ -286,7 +286,7 @@ that produced the committed results (`results/*_train.json` hold the training ti
 
 The committed weights have these SHA-256 sums (`shasum -a 256 weights/*.pt`):
 
-```
+```text
 3c045cc3b5d395873a7d88f6b75f436f907a72804917269e72438bad634c8aa1  weights/mccnn.pt
 c4cf3436f0a507f3760c9e3aa441a299535d2f1e9d151928c3e71996cf2f7e59  weights/tinynet.pt
 ```
@@ -295,7 +295,7 @@ Environment, device and KITTI details are in [docs/REPRODUCING.md](docs/REPRODUC
 
 ## Repository layout
 
-```
+```text
 stereobench/
   download.py   prepare.py   datasets.py   io.py      data: fetch, unpack, downsample, load, split
   sgm.py        sgbm.py                                classical: own SGM, OpenCV wrapper
