@@ -12,7 +12,9 @@ from stereobench.datasets import ETH3D_NDISP, disparity_search_range, load_split
 DATA = Path(os.environ.get("STEREO_DATA", Path.home() / "data" / "stereo-depth-benchmark"))
 pytestmark = [
     pytest.mark.data,
-    pytest.mark.skipif(not (DATA / "mb2014Q").exists(), reason="datasets not downloaded (make data)"),
+    pytest.mark.skipif(
+        not (DATA / "mb2014Q").exists(), reason="datasets not downloaded (make data)"
+    ),
 ]
 
 
@@ -23,7 +25,9 @@ def splits():
 
 def test_split_sizes_and_no_scene_overlap(splits):
     assert [len(splits[s]) for s in ("train", "val", "test")] == [22, 6, 27]
-    groups = {s: {(p.dataset.replace("middeval3", "mb"), p.group) for p in ps} for s, ps in splits.items()}
+    groups = {
+        s: {(p.dataset.replace("middeval3", "mb"), p.group) for p in ps} for s, ps in splits.items()
+    }
     # MiddEval3 and Middlebury 2014 scene names are compared as one namespace
     norm = {s: {(d.replace("mb2014", "mb"), g) for d, g in gs} for s, gs in groups.items()}
     assert not norm["train"] & norm["test"]
@@ -49,7 +53,11 @@ def _warp_error(p) -> float:
 def test_ground_truth_warps_right_onto_left(splits):
     """Our downsampled Middlebury 2014 GT must be as consistent as the official MiddEval3-Q GT."""
     mine = [_warp_error(p) for p in splits["train"] + splits["val"] if p.dataset == "mb2014"]
-    official = [_warp_error(p) for p in splits["test"] if p.dataset == "middeval3" and not p.name.endswith(("E", "L"))]
+    official = [
+        _warp_error(p)
+        for p in splits["test"]
+        if p.dataset == "middeval3" and not p.name.endswith(("E", "L"))
+    ]
     assert np.median(mine) < 6.0
     assert np.median(mine) < 2.0 * np.median(official)  # loose: 2014 im1 exposures differ per scene
 

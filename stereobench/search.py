@@ -22,8 +22,8 @@ import json
 import random
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import numpy as np
 
@@ -35,6 +35,7 @@ from .sgm import SGMParams, census_cost, sgm_from_cost
 
 
 def sgbm_configs(n: int, seed: int = 0) -> list[SGBMParams]:
+    """``n`` random OpenCV SGBM parameter sets (seeded) from the search space."""
     space = {
         "block_size": [3, 5, 7, 9],
         "pen": [(2, 16), (4, 32), (8, 32), (8, 64), (8, 96), (16, 128)],
@@ -84,7 +85,9 @@ SGBM_REFINE_SPACE = {
 class Search:
     """Scores configurations (cached) and keeps every evaluated row for the CSV."""
 
-    def __init__(self, pairs: list[StereoPair], run: Callable[[StereoPair, object], np.ndarray], cls):
+    def __init__(
+        self, pairs: list[StereoPair], run: Callable[[StereoPair, object], np.ndarray], cls
+    ):
         self.pairs, self.run, self.cls = pairs, run, cls
         self.cache: dict[tuple, dict] = {}
         self.rows: list[dict] = []
@@ -117,9 +120,15 @@ class Search:
         for i, cfg in enumerate(configs):
             self.score(cfg, name)
             if (i + 1) % 8 == 0 or i + 1 == len(configs):
-                print(f"{name} {i + 1}/{len(configs)}: best {self.best()[1]:.3f} % ({time.time() - self.t0:.0f}s)", flush=True)
+                print(
+                    f"{name} {i + 1}/{len(configs)}: best {self.best()[1]:.3f} % "
+                    f"({time.time() - self.t0:.0f}s)",
+                    flush=True,
+                )
 
-    def coordinate_descent(self, space: dict, valid: Callable[[object], bool], max_rounds: int = 3) -> None:
+    def coordinate_descent(
+        self, space: dict, valid: Callable[[object], bool], max_rounds: int = 3
+    ) -> None:
         """Change one parameter at a time from the current best, for at most ``max_rounds`` rounds.
 
         Stops early when a full round finds nothing better.
@@ -135,7 +144,11 @@ class Search:
                     sc = self.score(cand, f"refine{rnd + 1}")
                     if sc < cur_score - 1e-9:
                         cur, cur_score, improved = cand, sc, True
-            print(f"refine round {rnd + 1}: {cur_score:.3f} % ({len(self.rows)} configs, {time.time() - self.t0:.0f}s)", flush=True)
+            print(
+                f"refine round {rnd + 1}: {cur_score:.3f} % "
+                f"({len(self.rows)} configs, {time.time() - self.t0:.0f}s)",
+                flush=True,
+            )
             if not improved:
                 break
 
@@ -150,10 +163,14 @@ class Search:
 
 def sgm_grid(scale: float = 1.0) -> list[SGMParams]:
     """Coarse start grid; ``scale`` maps census units (Hamming bits) to another cost's range."""
-    return [SGMParams(P1=P1 * scale, P2=P2 * scale, q=q) for P1, P2, q in itertools.product([4, 8, 16], [64, 128, 256], [1, 4])]
+    return [
+        SGMParams(P1=P1 * scale, P2=P2 * scale, q=q)
+        for P1, P2, q in itertools.product([4, 8, 16], [64, 128, 256], [1, 4])
+    ]
 
 
 def sgm_refine_space(scale: float = 1.0) -> dict:
+    """Neighbouring values tried per parameter in the coordinate-wise SGM refinement."""
     return {
         "P1": [v * scale for v in (4, 6, 8, 10, 12, 14, 16, 20, 24)],
         "P2": [v * scale for v in (48, 64, 80, 96, 128, 160, 192, 256)],
@@ -163,6 +180,7 @@ def sgm_refine_space(scale: float = 1.0) -> dict:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("which", choices=["sgbm", "sgm", "mccnn"])
     ap.add_argument("--data", type=Path, required=True)
@@ -180,7 +198,11 @@ def main(argv: list[str] | None = None) -> None:
     elif args.which == "sgm":
         pairs = load_split(args.data, "trainval")
         # The census cost is cheap (~5 % of SGM time), so it is recomputed per configuration.
-        search = Search(pairs, lambda p, c: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, c).disp, SGMParams)
+        search = Search(
+            pairs,
+            lambda p, c: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, c).disp,
+            SGMParams,
+        )
         search.stage(sgm_grid(), "grid")
         search.coordinate_descent(sgm_refine_space(), lambda c: c.P1 < c.P2)
     else:
@@ -203,7 +225,12 @@ def main(argv: list[str] | None = None) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
         json.dumps(
-            {"params": best.to_dict(), "objective_mean_bad2_noc": score, "pairs": [p.name for p in pairs], "n_configs": len(search.rows)},
+            {
+                "params": best.to_dict(),
+                "objective_mean_bad2_noc": score,
+                "pairs": [p.name for p in pairs],
+                "n_configs": len(search.rows),
+            },
             indent=2,
         )
         + "\n"

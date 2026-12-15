@@ -65,13 +65,14 @@ def test_error_by_disparity_bins():
     assert abs_sum.tolist() == pytest.approx([4.5, 5.0, 4.0])
 
 
-
 def test_bad05_threshold_and_pooled_count():
     gt = np.full((1, 5), 10.0, np.float32)
     pred = gt + np.array([[0.0, 0.5, 0.51, 1.0, 3.0]], np.float32)
     mask = np.ones(gt.shape, bool)
     e = disparity_errors(pred, gt, mask)
-    assert e["bad05"] == pytest.approx(60.0) and e["bad1"] == pytest.approx(20.0)  # > 0.5, not >= 0.5
+    assert e["bad05"] == pytest.approx(60.0) and e["bad1"] == pytest.approx(
+        20.0
+    )  # > 0.5, not >= 0.5
     assert outlier_counts(pred, gt, mask)["bad05"] == 3
 
 

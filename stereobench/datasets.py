@@ -57,6 +57,13 @@ def disparity_search_range(max_disparity: float, step: int = SEARCH_STEP) -> int
 
 @dataclass
 class StereoPair:
+    """One rectified stereo pair with ground truth.
+
+    ``gt`` is the left-view disparity in pixels (``inf``/``nan`` where unknown);
+    ``mask_noc`` marks non-occluded valid pixels and ``mask_all`` all valid pixels.
+    ``ndisp`` is the disparity search range in pixels.
+    """
+
     name: str
     dataset: str
     group: str  # scene identity used for the split
@@ -71,10 +78,13 @@ class StereoPair:
 
     @property
     def shape(self) -> tuple[int, int]:
+        """(height, width) of the left image in pixels."""
         return self.left.shape  # type: ignore[return-value]
 
 
-def _gt_and_masks(disp: np.ndarray, mask_png: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _gt_and_masks(
+    disp: np.ndarray, mask_png: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     fin = np.isfinite(disp)
     mask_all = fin & (mask_png > 0)
     mask_noc = fin & (mask_png == 255)
@@ -82,7 +92,10 @@ def _gt_and_masks(disp: np.ndarray, mask_png: np.ndarray) -> tuple[np.ndarray, n
     return gt, mask_all, mask_noc
 
 
-def load_middlebury_dir(scene_dir: Path, dataset: str, group: str, extra: bool = False) -> StereoPair:
+def load_middlebury_dir(
+    scene_dir: Path, dataset: str, group: str, extra: bool = False
+) -> StereoPair:
+    """Load one Middlebury-format scene folder (im0/im1, disp0GT.pfm, mask0nocc.png, calib.txt)."""
     calib = parse_calib((scene_dir / "calib.txt").read_text())
     disp = read_pfm(scene_dir / "disp0GT.pfm")
     mask_png = cv2.imread(str(scene_dir / "mask0nocc.png"), cv2.IMREAD_GRAYSCALE)
@@ -114,6 +127,7 @@ def _middeval3_group(name: str) -> str:
 
 
 def load_middeval3(data: Path) -> list[StereoPair]:
+    """Load the MiddEval3 quarter-resolution training pairs (the test set of this benchmark)."""
     root = data / "middeval3" / "MiddEval3" / "trainingQ"
     return [
         load_middlebury_dir(d, "middeval3", _middeval3_group(d.name))
@@ -123,8 +137,13 @@ def load_middeval3(data: Path) -> list[StereoPair]:
 
 
 def load_mb2014q(data: Path, extra: bool = False) -> list[StereoPair]:
+    """Load the prepared Middlebury 2014 quarter-resolution scenes (train and validation)."""
     root = data / "mb2014Q"
-    return [load_middlebury_dir(d, "mb2014", d.name, extra) for d in sorted(root.iterdir()) if d.is_dir()]
+    return [
+        load_middlebury_dir(d, "mb2014", d.name, extra)
+        for d in sorted(root.iterdir())
+        if d.is_dir()
+    ]
 
 
 def eth3d_group(name: str) -> str:
@@ -133,6 +152,7 @@ def eth3d_group(name: str) -> str:
 
 
 def load_eth3d(data: Path) -> list[StereoPair]:
+    """Load the ETH3D low-resolution two-view training pairs with ground truth."""
     root = data / "eth3d"
     pairs = []
     for d in sorted((root / "two_view_training").iterdir()):
@@ -184,6 +204,7 @@ def load_kitti2015(data: Path) -> list[StereoPair]:
 
 
 def split_of(pair: StereoPair) -> str:
+    """Name of the split (``train``, ``val`` or ``test``) a pair belongs to."""
     if pair.dataset == "middeval3" or pair.dataset == "kitti2015":
         return "test"
     if pair.dataset == "mb2014":
@@ -209,7 +230,8 @@ def load_split(data: Path, split: str, extra: bool = False) -> list[StereoPair]:
 
 
 def eth3d_disparity_report(data: Path) -> dict:
-    """Largest ground-truth disparity per ETH3D pair, the range derived from train + val, and test coverage."""
+    """Largest ground-truth disparity per ETH3D pair, the range derived from train + val,
+    and test coverage."""
     rows = []
     for p in load_eth3d(data):
         d_all, d_noc = p.gt[p.mask_all], p.gt[p.mask_noc]
@@ -234,7 +256,9 @@ def eth3d_disparity_report(data: Path) -> dict:
     above_all = sum(r["n_above_range_all"] for r in test)
     above_noc = sum(r["n_above_range_noc"] for r in test)
     return {
-        "rule": "range = smallest multiple of 16 above the largest train+val ground-truth disparity",
+        "rule": (
+            "range = smallest multiple of 16 above the largest train+val ground-truth disparity"
+        ),
         "train_val_max_disparity": top["max_gt_disparity"],
         "train_val_max_pair": top["pair"],
         "derived_ndisp": disparity_search_range(top["max_gt_disparity"]),
@@ -262,10 +286,19 @@ def middeval3_rectification_report(data: Path) -> dict:
     rows = []
     for p in load_middeval3(data):
         dyavg, dymax = float(p.calib.get("dyavg", 0.0)), float(p.calib.get("dymax", 0.0))
-        rows.append({"pair": p.name, "dyavg_px": dyavg, "dymax_px": dymax, "perfect": dyavg == 0.0 and dymax == 0.0})
+        rows.append(
+            {
+                "pair": p.name,
+                "dyavg_px": dyavg,
+                "dymax_px": dymax,
+                "perfect": dyavg == 0.0 and dymax == 0.0,
+            }
+        )
     imperfect = [r for r in rows if not r["perfect"]]
     return {
-        "source": "dyavg / dymax in MiddEval3/trainingQ/<pair>/calib.txt (quarter-resolution pixels)",
+        "source": (
+            "dyavg / dymax in MiddEval3/trainingQ/<pair>/calib.txt (quarter-resolution pixels)"
+        ),
         "n_pairs": len(rows),
         "perfect_pairs": [r["pair"] for r in rows if r["perfect"]],
         "imperfect_dyavg_min_px": min(r["dyavg_px"] for r in imperfect),
@@ -277,7 +310,12 @@ def middeval3_rectification_report(data: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="write the ETH3D disparity search range and the MiddEval3 rectification residuals")
+    """Command-line entry point."""
+    ap = argparse.ArgumentParser(
+        description=(
+            "write the ETH3D disparity search range and the MiddEval3 rectification residuals"
+        )
+    )
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--results", type=Path, default=Path("results"))
     args = ap.parse_args(argv)
@@ -289,7 +327,9 @@ def main(argv: list[str] | None = None) -> None:
     (args.results / "middeval3_rectification.json").write_text(json.dumps(rect, indent=2) + "\n")
     print({k: v for k, v in rect.items() if k != "pairs"})
     if rep["derived_ndisp"] != rep["used_ndisp"]:
-        raise SystemExit(f"ETH3D_NDISP is {ETH3D_NDISP}, but train + val give {rep['derived_ndisp']}")
+        raise SystemExit(
+            f"ETH3D_NDISP is {ETH3D_NDISP}, but train + val give {rep['derived_ndisp']}"
+        )
 
 
 if __name__ == "__main__":

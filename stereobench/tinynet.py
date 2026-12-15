@@ -36,7 +36,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .datasets import StereoPair, load_split
-from .mccnn import normalize_image, pick_device, time_limit_reached, warmup_cosine, warn_if_stopped_early
+from .mccnn import (
+    normalize_image,
+    pick_device,
+    time_limit_reached,
+    warmup_cosine,
+    warn_if_stopped_early,
+)
 from .metrics import disparity_errors
 from .runtime import set_threads
 
@@ -50,14 +56,22 @@ MAX_DISP = 192
 
 def _conv_bn(cin: int, cout: int, k: int = 3, stride: int = 1, dilation: int = 1) -> nn.Sequential:
     pad = dilation * (k // 2)
-    return nn.Sequential(nn.Conv2d(cin, cout, k, stride, pad, dilation, bias=False), nn.BatchNorm2d(cout), nn.LeakyReLU(0.2, inplace=True))
+    return nn.Sequential(
+        nn.Conv2d(cin, cout, k, stride, pad, dilation, bias=False),
+        nn.BatchNorm2d(cout),
+        nn.LeakyReLU(0.2, inplace=True),
+    )
 
 
 class ResBlock(nn.Module):
+    """Residual block of two dilated 3x3 convolutions with batch norm."""
+
     def __init__(self, c: int, dilation: int = 1):
         super().__init__()
         self.a = _conv_bn(c, c, dilation=dilation)
-        self.b = nn.Sequential(nn.Conv2d(c, c, 3, 1, dilation, dilation, bias=False), nn.BatchNorm2d(c))
+        self.b = nn.Sequential(
+            nn.Conv2d(c, c, 3, 1, dilation, dilation, bias=False), nn.BatchNorm2d(c)
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return F.leaky_relu(x + self.b(self.a(x)), 0.2)
@@ -73,7 +87,9 @@ class Conv3dVia2d(nn.Module):
 
     def __init__(self, cin: int, cout: int, bias: bool = True):
         super().__init__()
-        self.taps = nn.ModuleList([nn.Conv2d(cin, cout, 3, 1, 1, bias=bias and k == 1) for k in range(3)])
+        self.taps = nn.ModuleList(
+            [nn.Conv2d(cin, cout, 3, 1, 1, bias=bias and k == 1) for k in range(3)]
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         B, C, D, h, w = x.shape
@@ -99,6 +115,8 @@ class BatchNormVol(nn.Module):
 
 
 class TinyStereoNet(nn.Module):
+    """Small cost-volume network: shared features, filtered cost volume, soft-argmin, refinement."""
+
     def __init__(self, c: int = 32, cv: int = 16):
         super().__init__()
         down: list[nn.Module] = []
@@ -106,10 +124,16 @@ class TinyStereoNet(nn.Module):
         for _ in range(3):
             down += [nn.Conv2d(cin, c, 5, 2, 2), nn.LeakyReLU(0.2, inplace=True)]
             cin = c
-        self.features = nn.Sequential(*down, *[ResBlock(c) for _ in range(4)], nn.Conv2d(c, cv, 3, 1, 1))
+        self.features = nn.Sequential(
+            *down, *[ResBlock(c) for _ in range(4)], nn.Conv2d(c, cv, 3, 1, 1)
+        )
         layers: list[nn.Module] = []
         for _ in range(4):
-            layers += [Conv3dVia2d(cv, cv, bias=False), BatchNormVol(cv), nn.LeakyReLU(0.2, inplace=True)]
+            layers += [
+                Conv3dVia2d(cv, cv, bias=False),
+                BatchNormVol(cv),
+                nn.LeakyReLU(0.2, inplace=True),
+            ]
         self.filter = nn.Sequential(*layers, Conv3dVia2d(cv, 1))
         self.refine = nn.Sequential(
             _conv_bn(2, 32),
@@ -117,8 +141,13 @@ class TinyStereoNet(nn.Module):
             nn.Conv2d(32, 1, 3, 1, 1),
         )
 
-    def forward(self, left: torch.Tensor, right: torch.Tensor, max_disp: int) -> tuple[torch.Tensor, torch.Tensor]:
-        """Inputs (B, 1, H, W) normalised, H and W multiples of 8. Returns coarse and refined (B, H, W)."""
+    def forward(
+        self, left: torch.Tensor, right: torch.Tensor, max_disp: int
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Inputs (B, 1, H, W) normalised, H and W multiples of 8.
+
+        Returns coarse and refined disparities, each (B, H, W).
+        """
         B, _, H, W = left.shape
         fl = self.features(left)
         fr = self.features(right)
@@ -147,7 +176,9 @@ def _pad_to(x: torch.Tensor, m: int = SCALE) -> tuple[torch.Tensor, int, int]:
 
 
 @torch.no_grad()
-def predict(net: TinyStereoNet, left: np.ndarray, right: np.ndarray, device: torch.device) -> np.ndarray:
+def predict(
+    net: TinyStereoNet, left: np.ndarray, right: np.ndarray, device: torch.device
+) -> np.ndarray:
     """Refined disparity for a full image, always over the training range ``MAX_DISP``."""
     lt = torch.from_numpy(normalize_image(left))[None, None].to(device)
     rt = torch.from_numpy(normalize_image(right))[None, None].to(device)
@@ -157,7 +188,10 @@ def predict(net: TinyStereoNet, left: np.ndarray, right: np.ndarray, device: tor
     return ref[0, :H, :W].float().cpu().numpy()
 
 
-def load_tinynet(path: Path, device: torch.device | None = None) -> tuple[TinyStereoNet, torch.device]:
+def load_tinynet(
+    path: Path, device: torch.device | None = None
+) -> tuple[TinyStereoNet, torch.device]:
+    """Load a committed checkpoint; returns the network in eval mode and its device."""
     device = device or pick_device()
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
     net = TinyStereoNet(**ckpt["arch"])
@@ -168,7 +202,13 @@ def load_tinynet(path: Path, device: torch.device | None = None) -> tuple[TinySt
 class CropSampler:
     """Random crops with photometric jitter, E/L right-image variants and vertical flips."""
 
-    def __init__(self, pairs: list[StereoPair], crop: tuple[int, int], seed: int = 0, variant_prob: float = 0.25):
+    def __init__(
+        self,
+        pairs: list[StereoPair],
+        crop: tuple[int, int],
+        seed: int = 0,
+        variant_prob: float = 0.25,
+    ):
         self.pairs = pairs
         self.crop = crop
         self.rng = np.random.default_rng(seed)
@@ -193,22 +233,28 @@ class CropSampler:
             y0 = self.rng.integers(0, H - ch + 1)
             x0 = self.rng.integers(0, W - cw + 1)
             sl = (slice(y0, y0 + ch), slice(x0, x0 + cw))
-            l, r, g = self._jitter(p.left[sl]), self._jitter(right[sl]), p.gt[sl].copy()
+            li, ri, gi = self._jitter(p.left[sl]), self._jitter(right[sl]), p.gt[sl].copy()
             if self.rng.uniform() < 0.5:  # a vertical flip keeps rows epipolar
-                l, r, g = l[::-1], r[::-1], g[::-1]
-            L.append(normalize_image(l))
-            R.append(normalize_image(r))
-            G.append(np.ascontiguousarray(g))
-        return (torch.from_numpy(np.stack(L))[:, None], torch.from_numpy(np.stack(R))[:, None], torch.from_numpy(np.stack(G)))
+                li, ri, gi = li[::-1], ri[::-1], gi[::-1]
+            L.append(normalize_image(li))
+            R.append(normalize_image(ri))
+            G.append(np.ascontiguousarray(gi))
+        return (
+            torch.from_numpy(np.stack(L))[:, None],
+            torch.from_numpy(np.stack(R))[:, None],
+            torch.from_numpy(np.stack(G)),
+        )
 
 
-def masked_loss(coarse: torch.Tensor, refined: torch.Tensor, G: torch.Tensor, max_disp: int = MAX_DISP) -> torch.Tensor:
+def masked_loss(
+    coarse: torch.Tensor, refined: torch.Tensor, G: torch.Tensor, max_disp: int = MAX_DISP
+) -> torch.Tensor:
     """Sum of the smooth-L1 losses of both outputs over pixels with ground truth below ``max_disp``.
 
     Pixels without ground truth (``nan``) or beyond the range the cost volume
     can represent contribute nothing.
     """
-    valid = torch.isfinite(G) & (G < max_disp)
+    valid = torch.isfinite(G) & (max_disp > G)
     if not valid.any():
         return refined.sum() * 0.0
     gt = torch.where(valid, G, torch.zeros_like(G))
@@ -216,8 +262,16 @@ def masked_loss(coarse: torch.Tensor, refined: torch.Tensor, G: torch.Tensor, ma
 
 
 def val_bad2(net: TinyStereoNet, pairs: list[StereoPair], device: torch.device) -> float:
+    """Mean bad-2.0 (non-occluded, %) over ``pairs``."""
     net.eval()
-    v = float(np.mean([disparity_errors(predict(net, p.left, p.right, device), p.gt, p.mask_noc)["bad2"] for p in pairs]))
+    v = float(
+        np.mean(
+            [
+                disparity_errors(predict(net, p.left, p.right, device), p.gt, p.mask_noc)["bad2"]
+                for p in pairs
+            ]
+        )
+    )
     net.train()
     return v
 
@@ -235,7 +289,7 @@ def train(
     time_limit_min: float | None = None,
     seed: int = 0,
 ) -> dict:
-    """Train for ``max_steps`` (default ``iters``) steps of a schedule planned over ``iters`` steps."""
+    """Train for ``max_steps`` (default ``iters``) of a schedule planned over ``iters`` steps."""
     last = iters if max_steps is None else min(iters, max_steps)
     set_threads()
     torch.manual_seed(seed)
@@ -246,7 +300,11 @@ def train(
     sampler = CropSampler(train_pairs, crop, seed)
     opt = torch.optim.Adam(net.parameters(), lr=lr)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, warmup_cosine(iters))
-    print(f"tinynet: {sum(p.numel() for p in net.parameters())} params, {len(train_pairs)} train pairs, device {device}", flush=True)
+    print(
+        f"tinynet: {sum(p.numel() for p in net.parameters())} params, "
+        f"{len(train_pairs)} train pairs, device {device}",
+        flush=True,
+    )
     best = {"val_bad2": float("inf"), "iter": -1}
     out.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -267,9 +325,20 @@ def train(
             if it % eval_every == 0 or it == last or out_of_time:
                 vb = val_bad2(net, val_pairs, device)
                 el = time.time() - t0
-                w.writerow([it, f"{np.mean(running):.4f}", f"{vb:.3f}", f"{sched.get_last_lr()[0]:.2e}", f"{el:.0f}"])
+                w.writerow(
+                    [
+                        it,
+                        f"{np.mean(running):.4f}",
+                        f"{vb:.3f}",
+                        f"{sched.get_last_lr()[0]:.2e}",
+                        f"{el:.0f}",
+                    ]
+                )
                 f.flush()
-                print(f"it {it}: loss {np.mean(running):.3f} val bad-2 {vb:.2f}% ({el / 60:.1f} min)", flush=True)
+                print(
+                    f"it {it}: loss {np.mean(running):.3f} val bad-2 {vb:.2f}% ({el / 60:.1f} min)",
+                    flush=True,
+                )
                 running = []
                 if vb < best["val_bad2"]:
                     best = {"val_bad2": vb, "iter": it}
@@ -296,13 +365,21 @@ def train(
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     ap = argparse.ArgumentParser(description="train the tiny end-to-end stereo network")
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("weights/tinynet.pt"))
     ap.add_argument("--results", type=Path, default=Path("results"))
     ap.add_argument("--iters", type=int, default=3000, help="length of the learning-rate schedule")
-    ap.add_argument("--max-steps", type=int, default=None, help="stop after this many steps (default: --iters)")
-    ap.add_argument("--time-limit-min", type=float, default=None, help="optional wall-clock cap (off by default)")
+    ap.add_argument(
+        "--max-steps", type=int, default=None, help="stop after this many steps (default: --iters)"
+    )
+    ap.add_argument(
+        "--time-limit-min",
+        type=float,
+        default=None,
+        help="optional wall-clock cap (off by default)",
+    )
     args = ap.parse_args(argv)
     info = train(
         args.data,

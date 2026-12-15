@@ -5,8 +5,8 @@ import torch
 
 from stereobench.datasets import StereoPair
 from stereobench.mccnn import INVALID_COST, MCCNNFast, PatchSampler, image_features, mccnn_cost
-from stereobench.sgbm import SGBMParams, opencv_sgbm
 from stereobench.search import SGBM_REFINE_SPACE, sgbm_configs, sgm_grid, sgm_refine_space
+from stereobench.sgbm import SGBMParams, opencv_sgbm
 
 from .test_sgm import shifted_pair, textured
 
@@ -215,7 +215,12 @@ def test_tinynet_loss_ignores_pixels_without_usable_ground_truth():
     # one valid pixel: smooth-L1 of 2.0 is 1.5, of 0.5 is 0.125
     assert float(masked_loss(coarse, refined, G)) == pytest.approx(1.625)
     just_inside = torch.tensor([[[10.0, float(MAX_DISP) - 0.5]]])
-    assert float(masked_loss(torch.tensor([[[10.0, 0.0]]]), torch.tensor([[[10.0, 0.0]]]), just_inside)) > 100
+    assert (
+        float(
+            masked_loss(torch.tensor([[[10.0, 0.0]]]), torch.tensor([[[10.0, 0.0]]]), just_inside)
+        )
+        > 100
+    )
     none = torch.full((1, 1, 4), float("nan"))
     assert float(masked_loss(coarse, refined.requires_grad_(), none)) == 0.0
 
@@ -237,5 +242,7 @@ def test_tinynet_predict_calls_the_network_and_returns_its_refined_output():
     left, right = shifted_pair(h=45, w=70, d=4)
     out = predict(Stub(), left, right, torch.device("cpu"))
     assert seen["max_disp"] == MAX_DISP and seen["shape"][0] == 1
-    assert out.shape == (45, 70) and out[0, 0] == 0.0 and out[1, 0] == seen["shape"][-1]  # padded width, cropped output
+    assert (
+        out.shape == (45, 70) and out[0, 0] == 0.0 and out[1, 0] == seen["shape"][-1]
+    )  # padded width, cropped output
     assert (out >= 0).all()  # the coarse output (-1) is not the one returned

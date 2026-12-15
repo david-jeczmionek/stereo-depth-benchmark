@@ -23,7 +23,10 @@ def _pair(name: str, h: int, w: int, d: float, noc_start: int) -> StereoPair:
     return StereoPair(name, "middeval3", name, img, img, gt, mask_all, x >= noc_start, 64)
 
 
-PAIRS = [("A", 64, 128, 20.0, 30, 4), ("B", 70, 200, 40.0, 50, 2)]  # name, h, w, disparity, first noc column, period
+PAIRS = [
+    ("A", 64, 128, 20.0, 30, 4),
+    ("B", 70, 200, 40.0, 50, 2),
+]  # name, h, w, disparity, first noc column, period
 SECONDS = {64: 0.5, 70: 2.0}  # stub runtime by image height
 
 
@@ -56,7 +59,11 @@ def _expected(w: int, d: float, noc_start: int, period: int) -> dict:
     """Hand count per image row (all rows are equal)."""
     cols = np.arange(w)
     out = {}
-    for region, sel in (("noc", cols >= noc_start), ("all", cols >= GT_START), ("inview", (cols >= GT_START) & (cols >= d))):
+    for region, sel in (
+        ("noc", cols >= noc_start),
+        ("all", cols >= GT_START),
+        ("inview", (cols >= GT_START) & (cols >= d)),
+    ):
         e = np.zeros(w)
         e[cols % period == 0] = 2.5
         e[cols % period == 1] = 0.7
@@ -102,7 +109,9 @@ def test_regions_and_metrics_match_hand_counts(run):
     assert a["noc"]["d1"] == 0 and a["noc"]["bad2"] > 0 and a["noc"]["bad05"] > a["noc"]["bad1"]
     res = summary["results"]["middeval3"]["stub"]
     for region in ("noc", "all", "inview"):
-        assert res[region]["bad2"] == pytest.approx(np.mean([exp[n][region]["bad2"] for n in exp]), rel=1e-5)
+        assert res[region]["bad2"] == pytest.approx(
+            np.mean([exp[n][region]["bad2"] for n in exp]), rel=1e-5
+        )
         assert res[region]["n_images"] == 2
 
 
@@ -110,7 +119,11 @@ def test_pooled_d1_is_pixel_weighted(run):
     summary, _, _ = run
     exp = {n: (_expected(w, d, s, per), h) for n, h, w, d, s, per in PAIRS}
     res = summary["results"]["middeval3"]["stub"]["all"]
-    pooled = 100 * sum(e["all"]["d1_count"] * h for e, h in exp.values()) / sum(e["all"]["n"] * h for e, h in exp.values())
+    pooled = (
+        100
+        * sum(e["all"]["d1_count"] * h for e, h in exp.values())
+        / sum(e["all"]["n"] * h for e, h in exp.values())
+    )
     assert res["pooled_d1"] == pytest.approx(pooled, rel=1e-6)
     assert abs(res["pooled_d1"] - res["d1"]) > 0.3  # differs from the image mean on purpose
     assert abs(res["pooled_d1"] - res["pooled_bad2"]) > 5  # and is not the bad-2.0 count
@@ -133,13 +146,17 @@ def test_error_by_disparity_uses_non_occluded_pixels(run):
     assert sum(int(b["n_pixels"]) for b in bins) == n_noc
     by_lo = {float(b["bin_lo"]): float(b["bad2_rate"]) for b in bins}
     exp = {d: _expected(w, d, s, per)["noc"]["bad2"] for n, h, w, d, s, per in PAIRS}
-    assert by_lo[20.0] == pytest.approx(exp[20.0], abs=1e-3) and by_lo[40.0] == pytest.approx(exp[40.0], abs=1e-3)
+    assert by_lo[20.0] == pytest.approx(exp[20.0], abs=1e-3) and by_lo[40.0] == pytest.approx(
+        exp[40.0], abs=1e-3
+    )
 
 
 def test_bins_must_cover_the_ground_truth(tmp_path, monkeypatch):
     far = _pair("far", 64, 128, 230.0, 30)  # beyond the 200 px Middlebury bins
     monkeypatch.setattr(ev, "load_split", lambda data, split: [far])
-    monkeypatch.setattr(ev, "build_methods", lambda *a, **k: [Method("stub", "stub", lambda p: np.nan_to_num(p.gt))])
+    monkeypatch.setattr(
+        ev, "build_methods", lambda *a, **k: [Method("stub", "stub", lambda p: np.nan_to_num(p.gt))]
+    )
     with pytest.raises(ValueError, match="do not cover"):
         ev.evaluate(tmp_path, "test", tmp_path / "res", tmp_path / "w", None, None)
     assert ev.BIN_EDGES["kitti2015"][-1] >= 256  # KITTI's 16-bit encoding ends just below 256 px
@@ -175,7 +192,9 @@ def test_missing_weights_stop_before_anything_is_written(tmp_path):
     with pytest.raises(SystemExit, match="weight file"):
         ev.evaluate(tmp_path / "no_data", "test", res, tmp_path / "no_weights", None, None)
     with pytest.raises(SystemExit, match="weight file"):
-        ev.evaluate(tmp_path / "no_data", "test", res, tmp_path / "no_weights", None, ["sgbm", "tinynet"])
+        ev.evaluate(
+            tmp_path / "no_data", "test", res, tmp_path / "no_weights", None, ["sgbm", "tinynet"]
+        )
     assert keep.read_text() == "committed results\n"
 
 
@@ -185,7 +204,10 @@ def test_build_methods_weight_and_key_checks(tmp_path, capsys):
         build_methods(tmp_path, none)
     with pytest.raises(SystemExit, match="unknown method"):
         build_methods(tmp_path, none, ["sgbm", "nope"])
-    assert [m.key for m in build_methods(tmp_path, none, ["census_sgm", "sgbm"])] == ["sgbm", "census_sgm"]
+    assert [m.key for m in build_methods(tmp_path, none, ["census_sgm", "sgbm"])] == [
+        "sgbm",
+        "census_sgm",
+    ]
     got = build_methods(tmp_path, none, allow_missing=True)
     assert [m.key for m in got] == CLASSICAL_KEYS
     assert "WARNING" in capsys.readouterr().err
@@ -204,8 +226,13 @@ def test_learned_methods_run_the_saved_networks(tmp_path):
 
     torch.manual_seed(0)
     mc, tiny = MCCNNFast(), TinyStereoNet()
-    torch.save({"arch": {"n_layers": 5, "features": 64}, "state_dict": mc.state_dict()}, tmp_path / "mccnn.pt")
-    torch.save({"arch": {"c": 32, "cv": 16}, "state_dict": tiny.state_dict()}, tmp_path / "tinynet.pt")
+    torch.save(
+        {"arch": {"n_layers": 5, "features": 64}, "state_dict": mc.state_dict()},
+        tmp_path / "mccnn.pt",
+    )
+    torch.save(
+        {"arch": {"c": 32, "cv": 16}, "state_dict": tiny.state_dict()}, tmp_path / "tinynet.pt"
+    )
     methods = {m.key: m for m in build_methods(tmp_path, tmp_path)}
     assert list(methods) == ALL_KEYS
     left, right = shifted_pair(h=40, w=96, d=5)
@@ -213,11 +240,17 @@ def test_learned_methods_run_the_saved_networks(tmp_path):
     mask = np.ones(left.shape, bool)
     pair = StereoPair("syn", "mb2014", "syn", left, right, gt, mask, mask, 16)
     dev = methods["tinynet"].device
-    assert np.allclose(methods["tinynet"](pair), predict(tiny.to(dev).eval(), left, right, dev), atol=1e-4)
+    assert np.allclose(
+        methods["tinynet"](pair), predict(tiny.to(dev).eval(), left, right, dev), atol=1e-4
+    )
     swapped = predict(tiny, right, left, dev)
-    assert not np.allclose(methods["tinynet"](pair), swapped, atol=1e-3)  # left and right are not interchangeable
+    assert not np.allclose(
+        methods["tinynet"](pair), swapped, atol=1e-3
+    )  # left and right are not interchangeable
     dev = methods["mccnn_sgm"].device
-    ref = sgm_from_cost(mccnn_cost(mc.to(dev).eval(), left, right, 16, dev), left, SGMParams(P1=0.3, P2=4.0)).disp
+    ref = sgm_from_cost(
+        mccnn_cost(mc.to(dev).eval(), left, right, 16, dev), left, SGMParams(P1=0.3, P2=4.0)
+    ).disp
     assert np.allclose(methods["mccnn_sgm"](pair), ref, atol=1e-3)
     assert json.dumps(methods["mccnn_sgm"].info)  # parameters are recorded for the summary
 

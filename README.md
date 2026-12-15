@@ -254,6 +254,7 @@ git clone https://github.com/david-jeczmionek/stereo-depth-benchmark.git
 cd stereo-depth-benchmark
 make venv        # creates .venv, installs requirements-lock.txt (about 1 min)
 make test        # unit tests; the 5 data tests are skipped until the data is present
+make lint        # ruff check and ruff format --check
 make data        # downloads about 1.3 GB from the official servers, unpacks, splits
 make eval train-fit vshift stats figures   # every table and figure, no training
 ```
@@ -306,7 +307,7 @@ tests/          unit tests (CI) and data tests (local)
 results/        raw outputs: searches, training logs, per-image metrics, summaries, paired statistics
 weights/        the two trained networks (1.7 MB, SHA-256 in Quick start)
 docs/           METHOD.md, RESULTS.md, VALIDATION.md, REPRODUCING.md; images/ holds the figures
-Makefile        make venv / make all / make kitti / make test
+Makefile        make help / make venv / make all / make kitti / make test / make lint
 requirements.txt / requirements-lock.txt   lower bounds / exact versions of the results run
 ```
 

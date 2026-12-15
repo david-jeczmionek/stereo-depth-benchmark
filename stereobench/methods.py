@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 import numpy as np
 
@@ -22,6 +22,8 @@ from .sgm import SGMParams, census_cost, sgm_from_cost
 
 @dataclass
 class Method:
+    """A named stereo method: ``fn`` maps a pair to a dense disparity map in pixels."""
+
     key: str
     label: str
     fn: Callable[[StereoPair], np.ndarray]
@@ -42,8 +44,11 @@ WEIGHT_FILE = {"mccnn_wta": "mccnn.pt", "mccnn_sgm": "mccnn.pt", "tinynet": "tin
 ALL_KEYS = CLASSICAL_KEYS + list(WEIGHT_FILE)
 
 
-def build_methods(results: Path, weights_dir: Path, only: list[str] | None = None, allow_missing: bool = False) -> list[Method]:
-    """The methods named in ``only`` (default: all eight), with the parameters found by ``stereobench.search``.
+def build_methods(
+    results: Path, weights_dir: Path, only: list[str] | None = None, allow_missing: bool = False
+) -> list[Method]:
+    """The methods named in ``only`` (default: all eight), with the parameters found by
+    ``stereobench.search``.
 
     Stops with a clear message when a wanted learned method has no weight
     file, so that an evaluation can never silently write results for fewer
@@ -55,10 +60,17 @@ def build_methods(results: Path, weights_dir: Path, only: list[str] | None = Non
     unknown = [k for k in wanted if k not in ALL_KEYS]
     if unknown:
         raise SystemExit(f"unknown method keys {unknown}; known: {ALL_KEYS}")
-    missing = {k: weights_dir / WEIGHT_FILE[k] for k in wanted if k in WEIGHT_FILE and not (weights_dir / WEIGHT_FILE[k]).exists()}
+    missing = {
+        k: weights_dir / WEIGHT_FILE[k]
+        for k in wanted
+        if k in WEIGHT_FILE and not (weights_dir / WEIGHT_FILE[k]).exists()
+    }
     if missing:
         files = sorted({str(f) for f in missing.values()})
-        msg = f"weight file(s) missing: {files}, needed by {sorted(missing)}. Run `make train`, or restore the committed weights/ folder."
+        msg = (
+            f"weight file(s) missing: {files}, needed by {sorted(missing)}. "
+            "Run `make train`, or restore the committed weights/ folder."
+        )
         if not allow_missing:
             raise SystemExit(msg + " Pass --allow-missing to evaluate without these methods.")
         print(f"WARNING: {msg} Skipping these methods.", file=sys.stderr, flush=True)
@@ -72,12 +84,23 @@ def build_methods(results: Path, weights_dir: Path, only: list[str] | None = Non
     census_wta_p = SGMParams(**{**sgm_p.to_dict(), "paths": 0})
 
     methods = [
-        Method("sgbm_default", "OpenCV SGBM (untuned)", lambda p: opencv_sgbm(p.left, p.right, p.ndisp, SGBMParams())[0]),
-        Method("sgbm", "OpenCV SGBM", lambda p: opencv_sgbm(p.left, p.right, p.ndisp, sgbm_p)[0], info=sgbm_p.to_dict()),
+        Method(
+            "sgbm_default",
+            "OpenCV SGBM (untuned)",
+            lambda p: opencv_sgbm(p.left, p.right, p.ndisp, SGBMParams())[0],
+        ),
+        Method(
+            "sgbm",
+            "OpenCV SGBM",
+            lambda p: opencv_sgbm(p.left, p.right, p.ndisp, sgbm_p)[0],
+            info=sgbm_p.to_dict(),
+        ),
         Method(
             "census_wta",
             "Census WTA",
-            lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, census_wta_p).disp,
+            lambda p: (
+                sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, census_wta_p).disp
+            ),
         ),
         Method(
             "census_sgm4",
@@ -104,13 +127,21 @@ def build_methods(results: Path, weights_dir: Path, only: list[str] | None = Non
             Method(
                 "mccnn_wta",
                 "MC-CNN WTA",
-                lambda p: sgm_from_cost(mccnn_cost(model, p.left, p.right, p.ndisp, device), p.left, mc_wta_p).disp,
+                lambda p: (
+                    sgm_from_cost(
+                        mccnn_cost(model, p.left, p.right, p.ndisp, device), p.left, mc_wta_p
+                    ).disp
+                ),
                 device=device,
             ),
             Method(
                 "mccnn_sgm",
                 "MC-CNN + SGM",
-                lambda p: sgm_from_cost(mccnn_cost(model, p.left, p.right, p.ndisp, device), p.left, mc_p).disp,
+                lambda p: (
+                    sgm_from_cost(
+                        mccnn_cost(model, p.left, p.right, p.ndisp, device), p.left, mc_p
+                    ).disp
+                ),
                 device=device,
                 info=mc_p.to_dict(),
             ),
@@ -121,6 +152,13 @@ def build_methods(results: Path, weights_dir: Path, only: list[str] | None = Non
         from .tinynet import load_tinynet, predict
 
         net, device = load_tinynet(tiny_w)
-        methods.append(Method("tinynet", "TinyStereoNet (end-to-end)", lambda p: predict(net, p.left, p.right, device), device=device))
+        methods.append(
+            Method(
+                "tinynet",
+                "TinyStereoNet (end-to-end)",
+                lambda p: predict(net, p.left, p.right, device),
+                device=device,
+            )
+        )
 
     return [m for m in methods if m.key in wanted]

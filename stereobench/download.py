@@ -105,6 +105,7 @@ def _fetch_once(url: str, dest: Path) -> tuple[str, int]:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--data", type=Path, required=True, help="data root (outside the repo)")
     p.add_argument("--workers", type=int, default=3)

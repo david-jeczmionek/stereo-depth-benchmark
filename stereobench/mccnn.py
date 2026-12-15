@@ -20,6 +20,7 @@ import json
 import math
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +37,11 @@ INVALID_COST = 2.0  # maximum of 1 - cosine; used where x - d leaves the image
 
 
 class MCCNNFast(nn.Module):
+    """Fully convolutional MC-CNN feature extractor.
+
+    The matching cost is 1 - cosine similarity of the L2-normalised features.
+    """
+
     def __init__(self, n_layers: int = 5, features: int = 64):
         super().__init__()
         layers: list[nn.Module] = []
@@ -50,6 +56,7 @@ class MCCNNFast(nn.Module):
         self.patch = 2 * n_layers + 1
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Map (B, 1, H, W) images to (B, F, H', W') L2-normalised features."""
         return F.normalize(self.net(x), dim=1)
 
 
@@ -63,11 +70,12 @@ def pick_device() -> torch.device:
 
 
 def time_limit_reached(t0: float, time_limit_min: float | None) -> bool:
-    """Optional wall-clock cap; ``None`` (the default everywhere) means train for the full step count."""
+    """Optional wall-clock cap; ``None`` (the default) trains for the full step count."""
     return time_limit_min is not None and (time.time() - t0) / 60 > time_limit_min
 
 
 def warn_if_stopped_early(name: str, it: int, planned: int, stopped_by_time: bool) -> None:
+    """Warn when a time limit ended training before the learning-rate schedule finished."""
     if stopped_by_time and it < planned:
         print(
             f"WARNING: {name}: time limit reached after {it} of {planned} steps; "
@@ -85,6 +93,7 @@ def normalize_image(img: np.ndarray) -> np.ndarray:
 
 @torch.no_grad()
 def image_features(model: MCCNNFast, img: np.ndarray, device: torch.device) -> torch.Tensor:
+    """Per-pixel features (F, H, W) of a grayscale image (reflect-padded to keep its size)."""
     r = model.radius
     x = torch.from_numpy(normalize_image(img))[None, None].to(device)
     x = F.pad(x, (r, r, r, r), mode="reflect")
@@ -92,7 +101,9 @@ def image_features(model: MCCNNFast, img: np.ndarray, device: torch.device) -> t
 
 
 @torch.no_grad()
-def mccnn_cost(model: MCCNNFast, left: np.ndarray, right: np.ndarray, ndisp: int, device: torch.device) -> np.ndarray:
+def mccnn_cost(
+    model: MCCNNFast, left: np.ndarray, right: np.ndarray, ndisp: int, device: torch.device
+) -> np.ndarray:
     """Cost volume (H, W, D) = 1 - cos(f_L(x), f_R(x - d))."""
     fl = image_features(model, left, device)
     fr = image_features(model, right, device)
@@ -109,6 +120,7 @@ def mccnn_cost(model: MCCNNFast, left: np.ndarray, right: np.ndarray, ndisp: int
 
 
 def load_model(path: Path, device: torch.device | None = None) -> tuple[MCCNNFast, torch.device]:
+    """Load a committed checkpoint; returns the model in eval mode and its device."""
     device = device or pick_device()
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
     model = MCCNNFast(**ckpt["arch"])
@@ -189,7 +201,9 @@ class PatchSampler:
         out[: x.shape[0], : x.shape[1]] = x
         return out
 
-    def _patches(self, imgs: torch.Tensor, ent: torch.Tensor, y: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
+    def _patches(
+        self, imgs: torch.Tensor, ent: torch.Tensor, y: torch.Tensor, x: torch.Tensor
+    ) -> torch.Tensor:
         yy = (y + self.P).view(-1, 1, 1) + self.oy
         xx = (x + self.P).view(-1, 1, 1) + self.ox
         return imgs[ent.view(-1, 1, 1), yy, xx].unsqueeze(1)
@@ -215,14 +229,18 @@ class PatchSampler:
         return ref, pos, neg
 
 
-def photometric_jitter(p: torch.Tensor, gen: torch.Generator, scale: float = 1.3, shift: float = 0.2) -> torch.Tensor:
+def photometric_jitter(
+    p: torch.Tensor, gen: torch.Generator, scale: float = 1.3, shift: float = 0.2
+) -> torch.Tensor:
+    """Random per-patch contrast (log-uniform, up to ``scale``) and brightness (+-``shift``)."""
     n = p.shape[0]
     c = torch.exp((torch.rand(n, generator=gen) * 2 - 1) * math.log(scale)).to(p.device)
     b = ((torch.rand(n, generator=gen) * 2 - 1) * shift).to(p.device)
     return p * c.view(-1, 1, 1, 1) + b.view(-1, 1, 1, 1)
 
 
-def warmup_cosine(total: int, warmup_frac: float = 0.03):
+def warmup_cosine(total: int, warmup_frac: float = 0.03) -> Callable[[int], float]:
+    """Learning-rate multiplier: linear warm-up, then cosine decay to zero over ``total`` steps."""
     warm = max(1, int(warmup_frac * total))
 
     def f(step: int) -> float:
@@ -261,6 +279,7 @@ def train(
     seed: int = 0,
     time_limit_min: float | None = None,
 ) -> dict:
+    """Train the MC-CNN feature network and write the checkpoint and the training log."""
     set_threads()
     torch.manual_seed(seed)  # model initialisation; all sampling uses explicit generators
     device = pick_device()
@@ -272,7 +291,8 @@ def train(
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, warmup_cosine(iters))
     print(
-        f"train pairs {len(train_pairs)} ({sampler.samples.shape[0]} pixels), val pairs {len(val_pairs)}, device {device}",
+        f"train pairs {len(train_pairs)} ({sampler.samples.shape[0]} pixels), "
+        f"val pairs {len(val_pairs)}, device {device}",
         flush=True,
     )
 
@@ -283,7 +303,9 @@ def train(
     running = []
     with open(log_csv, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["iter", "train_loss", "train_triplet_acc", "val_wta_bad2_noc", "lr", "elapsed_s"])
+        w.writerow(
+            ["iter", "train_loss", "train_triplet_acc", "val_wta_bad2_noc", "lr", "elapsed_s"]
+        )
         for it in range(1, iters + 1):
             ref, pos, neg = sampler.batch(batch)
             ref = photometric_jitter(ref, gen)
@@ -305,12 +327,28 @@ def train(
                 running = []
                 vb = wta_val_bad2(model, val_pairs, device)
                 el = time.time() - t0
-                w.writerow([it, f"{stats[0]:.5f}", f"{stats[1]:.4f}", f"{vb:.3f}", f"{sched.get_last_lr()[0]:.2e}", f"{el:.0f}"])
+                w.writerow(
+                    [
+                        it,
+                        f"{stats[0]:.5f}",
+                        f"{stats[1]:.4f}",
+                        f"{vb:.3f}",
+                        f"{sched.get_last_lr()[0]:.2e}",
+                        f"{el:.0f}",
+                    ]
+                )
                 f.flush()
-                print(f"it {it}: loss {stats[0]:.4f} acc {stats[1]:.3f} val WTA bad-2 {vb:.2f}% ({el / 60:.1f} min)", flush=True)
+                print(
+                    f"it {it}: loss {stats[0]:.4f} acc {stats[1]:.3f} "
+                    f"val WTA bad-2 {vb:.2f}% ({el / 60:.1f} min)",
+                    flush=True,
+                )
                 if vb < best["val_wta_bad2"]:
                     best = {"val_wta_bad2": vb, "iter": it}
-                    torch.save({"arch": {"n_layers": 5, "features": 64}, "state_dict": model.state_dict()}, out)
+                    torch.save(
+                        {"arch": {"n_layers": 5, "features": 64}, "state_dict": model.state_dict()},
+                        out,
+                    )
             if out_of_time:
                 break
     warn_if_stopped_early("MC-CNN", it, iters, out_of_time)
@@ -333,15 +371,28 @@ def train(
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     ap = argparse.ArgumentParser(description="train the MC-CNN-fast matching cost")
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("weights/mccnn.pt"))
     ap.add_argument("--results", type=Path, default=Path("results"))
     ap.add_argument("--iters", type=int, default=40000)
     ap.add_argument("--batch", type=int, default=512)
-    ap.add_argument("--time-limit-min", type=float, default=None, help="optional wall-clock cap (off by default)")
+    ap.add_argument(
+        "--time-limit-min",
+        type=float,
+        default=None,
+        help="optional wall-clock cap (off by default)",
+    )
     args = ap.parse_args(argv)
-    info = train(args.data, args.out, args.results / "mccnn_train_log.csv", iters=args.iters, batch=args.batch, time_limit_min=args.time_limit_min)
+    info = train(
+        args.data,
+        args.out,
+        args.results / "mccnn_train_log.csv",
+        iters=args.iters,
+        batch=args.batch,
+        time_limit_min=args.time_limit_min,
+    )
     (args.results / "mccnn_train.json").write_text(json.dumps(info, indent=2) + "\n")
     print(json.dumps({k: v for k, v in info.items() if not k.endswith("pairs")}, indent=2))
 

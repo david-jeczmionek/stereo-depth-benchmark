@@ -21,7 +21,7 @@ METRICS = ("epe", "d1", "bad2", "bad1", "bad05")
 
 
 def disparity_errors(pred: np.ndarray, gt: np.ndarray, mask: np.ndarray) -> dict[str, float]:
-    """Metrics over ``mask``. The prediction must be finite on the mask (methods return dense maps)."""
+    """Metrics over ``mask``; the prediction must be finite there (methods return dense maps)."""
     mask = mask & np.isfinite(gt)
     n = int(mask.sum())
     if n == 0:
@@ -74,4 +74,3 @@ def error_by_disparity(
     bad = np.bincount(idx[ok], weights=(err[ok] > 2.0).astype(np.float64), minlength=nb)
     abs_sum = np.bincount(idx[ok], weights=err[ok], minlength=nb)
     return n, bad, abs_sum
-

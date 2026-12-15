@@ -117,7 +117,9 @@ def test_aggregation_with_edge_aware_p2_matches_direct_recursion():
     I[:, 6:] = 100
     I[5:, :] += 50
     ref = _aggregate_reference(C.astype(np.float64), I, 8.0, 96.0, 15.0, 4.0, PATHS_8)
-    np.testing.assert_allclose(aggregate(C, I, 8, 96, paths=8, tau=15, q=4), ref, rtol=1e-5, atol=1e-3)
+    np.testing.assert_allclose(
+        aggregate(C, I, 8, 96, paths=8, tau=15, q=4), ref, rtol=1e-5, atol=1e-3
+    )
 
 
 def test_wta_alone_recovers_constant_disparity():

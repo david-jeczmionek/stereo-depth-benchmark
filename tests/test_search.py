@@ -66,7 +66,11 @@ def test_descent_skips_invalid_candidates_and_stops_without_gain():
     s.coordinate_descent({"a": [1, 2, 3]}, lambda c: c.a != 3, max_rounds=3)
     best, _ = s.best()
     assert best.a == 2  # 3 is the optimum but not allowed
-    assert {r["stage"] for r in s.rows} <= {"grid", "refine1", "refine2"}  # round 2 finds nothing and ends the search
+    assert {r["stage"] for r in s.rows} <= {
+        "grid",
+        "refine1",
+        "refine2",
+    }  # round 2 finds nothing and ends the search
 
 
 def _tiny_pair() -> StereoPair:
@@ -76,7 +80,9 @@ def _tiny_pair() -> StereoPair:
     return StereoPair("syn", "mb2014", "syn", left, right, gt, mask, mask, 16)
 
 
-@pytest.mark.parametrize("which,split", [("sgbm", "trainval"), ("sgm", "trainval"), ("mccnn", "val")])
+@pytest.mark.parametrize(
+    "which,split", [("sgbm", "trainval"), ("sgm", "trainval"), ("mccnn", "val")]
+)
 def test_searches_never_read_the_test_split(which, split, tmp_path, monkeypatch):
     asked = []
 
@@ -94,8 +100,21 @@ def test_searches_never_read_the_test_split(which, split, tmp_path, monkeypatch)
         from stereobench.mccnn import MCCNNFast
 
         torch.manual_seed(0)
-        torch.save({"arch": {"n_layers": 5, "features": 64}, "state_dict": MCCNNFast().state_dict()}, weights)
-    se.main([which, "--data", str(tmp_path), "--results", str(tmp_path / "res"), "--weights", str(weights)])
+        torch.save(
+            {"arch": {"n_layers": 5, "features": 64}, "state_dict": MCCNNFast().state_dict()},
+            weights,
+        )
+    se.main(
+        [
+            which,
+            "--data",
+            str(tmp_path),
+            "--results",
+            str(tmp_path / "res"),
+            "--weights",
+            str(weights),
+        ]
+    )
     assert asked == [split]
     assert (tmp_path / "res" / "params" / f"{which}.json").exists()
 

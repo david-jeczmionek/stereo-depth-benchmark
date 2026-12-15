@@ -19,7 +19,11 @@ from matplotlib.patches import Patch  # noqa: E402
 from .datasets import load_split  # noqa: E402
 
 BLUE, ORANGE, BLACK, GREY, LIGHT = "#257de0", "#f47230", "#222222", "#8c8c8c", "#e3e3e3"
-DATASET_NAME = {"middeval3": "Middlebury (MiddEval3-Q", "eth3d": "ETH3D two-view (", "kitti2015": "KITTI 2015 ("}
+DATASET_NAME = {
+    "middeval3": "Middlebury (MiddEval3-Q",
+    "eth3d": "ETH3D two-view (",
+    "kitti2015": "KITTI 2015 (",
+}
 
 
 def dataset_label(summary: dict, ds: str) -> str:
@@ -49,7 +53,12 @@ LINE_STYLE = {
     "tinynet": dict(color=GREY, marker="D", ls="--"),
 }
 EXAMPLE_METHODS = ["sgbm", "census_sgm", "mccnn_sgm", "tinynet"]
-EXAMPLE_LABEL = {"sgbm": "OpenCV SGBM", "census_sgm": "Census SGM", "mccnn_sgm": "MC-CNN + SGM", "tinynet": "TinyStereoNet"}
+EXAMPLE_LABEL = {
+    "sgbm": "OpenCV SGBM",
+    "census_sgm": "Census SGM",
+    "mccnn_sgm": "MC-CNN + SGM",
+    "tinynet": "TinyStereoNet",
+}
 
 plt.rcParams.update(
     {
@@ -80,7 +89,10 @@ def _err_classes(pred: np.ndarray, gt: np.ndarray) -> np.ndarray:
 ERR_CMAP = ListedColormap([BLACK, LIGHT, BLUE, ORANGE])
 
 
-def examples(data: Path, cache: Path, results: Path, split: str, names: list[str], out: Path) -> None:
+def examples(
+    data: Path, cache: Path, results: Path, split: str, names: list[str], out: Path
+) -> None:
+    """Disparity maps and error classes of every method on the named test scenes."""
     summary = json.loads((results / f"{split}_summary.json").read_text())
     methods = [m for m in EXAMPLE_METHODS if m in summary["methods"]]
     labels = {k: v["label"] for k, v in summary["methods"].items()}
@@ -93,7 +105,12 @@ def examples(data: Path, cache: Path, results: Path, split: str, names: list[str
     ncol = 2 + len(methods)
     p0 = pairs[names[0]]
     aspect = p0.shape[0] / p0.shape[1]
-    fig, axes = plt.subplots(2 * len(names), ncol, figsize=(2.3 * ncol, (2.3 * aspect + 0.45) * 2 * len(names) + 0.6), squeeze=False)
+    fig, axes = plt.subplots(
+        2 * len(names),
+        ncol,
+        figsize=(2.3 * ncol, (2.3 * aspect + 0.45) * 2 * len(names) + 0.6),
+        squeeze=False,
+    )
     for si, name in enumerate(names):
         p = pairs[name]
         pred = np.load(cache / f"{split}_{name}.npz")
@@ -113,14 +130,26 @@ def examples(data: Path, cache: Path, results: Path, split: str, names: list[str
             d = pred[mk].astype(np.float32)
             top[2 + j].imshow(d, cmap="viridis", vmin=0, vmax=vmax)
             top[2 + j].set_title(EXAMPLE_LABEL.get(mk, labels[mk]))
-            bot[2 + j].imshow(_err_classes(d, p.gt), cmap=ERR_CMAP, vmin=-0.5, vmax=3.5, interpolation="nearest")
+            bot[2 + j].imshow(
+                _err_classes(d, p.gt), cmap=ERR_CMAP, vmin=-0.5, vmax=3.5, interpolation="nearest"
+            )
             # the map colours every pixel with ground truth, so give both regions
-            bot[2 + j].set_title(f"noc {per_image[(name, 'noc')][mk]:.1f}% / all {per_image[(name, 'all')][mk]:.1f}%")
-        # the colour bar sits in the empty panel below the ground truth, so all image panels keep one size
-        cb = fig.colorbar(im, cax=bot[1].inset_axes([0.05, 0.86, 0.9, 0.09]), orientation="horizontal")
+            bot[2 + j].set_title(
+                f"noc {per_image[(name, 'noc')][mk]:.1f}% / all {per_image[(name, 'all')][mk]:.1f}%"
+            )
+        # the colour bar sits in the empty panel below the ground truth, so every image panel
+        # keeps the same size
+        cb = fig.colorbar(
+            im, cax=bot[1].inset_axes([0.05, 0.86, 0.9, 0.09]), orientation="horizontal"
+        )
         cb.set_label("disparity (px)")
         bot[1].legend(
-            handles=[Patch(color=LIGHT, label="error <= 1 px"), Patch(color=BLUE, label="1-2 px"), Patch(color=ORANGE, label="> 2 px (bad-2.0)"), Patch(color=BLACK, label="no ground truth")],
+            handles=[
+                Patch(color=LIGHT, label="error <= 1 px"),
+                Patch(color=BLUE, label="1-2 px"),
+                Patch(color=ORANGE, label="> 2 px (bad-2.0)"),
+                Patch(color=BLACK, label="no ground truth"),
+            ],
             loc="lower center",
             frameon=False,
             fontsize=9.5,
@@ -133,17 +162,27 @@ def examples(data: Path, cache: Path, results: Path, split: str, names: list[str
         ax.grid(False)
         for s in ax.spines.values():
             s.set_visible(False)
-    fig.suptitle("Disparity maps (one colour scale per scene) and error classes on test pairs; panel titles give bad-2.0 on non-occluded / all pixels", y=0.995, fontsize=11.5)
+    fig.suptitle(
+        "Disparity maps (one colour scale per scene) and error classes on test pairs; "
+        "panel titles give bad-2.0 on non-occluded / all pixels",
+        y=0.995,
+        fontsize=11.5,
+    )
     fig.tight_layout()
     fig.savefig(out)
     plt.close(fig)
 
 
 def metric_bars(results: Path, split: str, out: Path) -> None:
+    """Bar chart of the headline errors per method and dataset."""
     s = json.loads((results / f"{split}_summary.json").read_text())
     datasets = [d for d in ("middeval3", "eth3d", "kitti2015") if d in s["results"]]
     methods = [m for m in SHORT if m in s["methods"]]
-    panels = [("bad2", "noc", "bad-2.0, non-occluded (%)"), ("d1", "all", "D1, all pixels (%)"), ("epe", "all", "EPE, all pixels (px)")]
+    panels = [
+        ("bad2", "noc", "bad-2.0, non-occluded (%)"),
+        ("d1", "all", "D1, all pixels (%)"),
+        ("epe", "all", "EPE, all pixels (px)"),
+    ]
     per_pair = defaultdict(list)  # (dataset, method, region, metric) -> values of the single pairs
     with open(results / f"{split}_per_image.csv") as f:
         for r in csv.DictReader(f):
@@ -154,28 +193,54 @@ def metric_bars(results: Path, split: str, out: Path) -> None:
     y = np.arange(len(methods))[::-1]
     hbar = 0.8 / len(datasets)
     colors = [BLUE, ORANGE, GREY]
-    for ax, (metric, region, title) in zip(axes, panels):
+    for ax, (metric, region, title) in zip(axes, panels, strict=False):
         for di, ds in enumerate(datasets):
             vals = [s["results"][ds][m][region][metric] for m in methods]
             yy = y + ((len(datasets) - 1) / 2 - di) * hbar
             ax.barh(yy, vals, hbar * 0.9, color=colors[di], alpha=0.75, label=dataset_label(s, ds))
-            for yi, m in zip(yy, methods):
+            for yi, m in zip(yy, methods, strict=False):
                 pts = per_pair[(ds, m, region, metric)]
-                ax.plot(pts, np.full(len(pts), yi), ls="", marker="|", ms=6, mew=1.0, color=BLACK, alpha=0.6)
+                ax.plot(
+                    pts,
+                    np.full(len(pts), yi),
+                    ls="",
+                    marker="|",
+                    ms=6,
+                    mew=1.0,
+                    color=BLACK,
+                    alpha=0.6,
+                )
         ax.set_title(title)
-        ax.set_xlabel("pixels at the evaluated resolution (Middlebury: quarter)" if metric == "epe" else "percent of pixels")
+        ax.set_xlabel(
+            "pixels at the evaluated resolution (Middlebury: quarter)"
+            if metric == "epe"
+            else "percent of pixels"
+        )
         ax.grid(axis="y", visible=False)
     axes[0].set_yticks(y)
     axes[0].set_yticklabels([SHORT[m].replace("-\n", "").replace("\n", " ") for m in methods])
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, frameon=False, fontsize=8.5, loc="lower center", ncol=len(datasets), bbox_to_anchor=(0.5, -0.04))
-    fig.suptitle(f"{split} split: errors per method (lower is better). Bars: mean over pairs; black ticks: the single pairs", y=1.0)
+    fig.legend(
+        handles,
+        labels,
+        frameon=False,
+        fontsize=8.5,
+        loc="lower center",
+        ncol=len(datasets),
+        bbox_to_anchor=(0.5, -0.04),
+    )
+    fig.suptitle(
+        f"{split} split: errors per method (lower is better). "
+        "Bars: mean over pairs; black ticks: the single pairs",
+        y=1.0,
+    )
     fig.tight_layout()
     fig.savefig(out, bbox_inches="tight")
     plt.close(fig)
 
 
 def error_vs_disparity(results: Path, split: str, out: Path) -> None:
+    """bad-2.0 as a function of the true disparity, per method and dataset."""
     rows = defaultdict(list)
     with open(results / f"{split}_error_vs_disparity.csv") as f:
         for r in csv.DictReader(f):
@@ -183,7 +248,14 @@ def error_vs_disparity(results: Path, split: str, out: Path) -> None:
     s = json.loads((results / f"{split}_summary.json").read_text())
     labels = {k: v["label"] for k, v in s["methods"].items()}
     datasets = [d for d in ("middeval3", "eth3d", "kitti2015") if any(k[0] == d for k in rows)]
-    fig, axes = plt.subplots(2, len(datasets), figsize=(5.6 * len(datasets), 5.2), gridspec_kw={"height_ratios": [3, 1]}, sharex="col", squeeze=False)
+    fig, axes = plt.subplots(
+        2,
+        len(datasets),
+        figsize=(5.6 * len(datasets), 5.2),
+        gridspec_kw={"height_ratios": [3, 1]},
+        sharex="col",
+        squeeze=False,
+    )
     for j, ds in enumerate(datasets):
         ax, axh = axes[0, j], axes[1, j]
         ref = rows[(ds, "sgbm")]
@@ -198,8 +270,13 @@ def error_vs_disparity(results: Path, split: str, out: Path) -> None:
             rr = rows[(ds, mk)]
             assert [r["bin_lo"] for r in rr] == [r["bin_lo"] for r in ref]  # same pixels, same bins
             y = np.array([float(r["bad2_rate"]) for r in rr])
-            ax.plot(centers, np.where(keep, y, np.nan), lw=2, ms=5, label=labels[mk], **st)  # gaps at dropped bins
-        ax.set_title(f"{dataset_label(s, ds)}: bad-2.0 by true disparity\n(bins with < 0.2% of the pixels left out)")
+            ax.plot(
+                centers, np.where(keep, y, np.nan), lw=2, ms=5, label=labels[mk], **st
+            )  # gaps at dropped bins
+        ax.set_title(
+            f"{dataset_label(s, ds)}: bad-2.0 by true disparity\n"
+            "(bins with < 0.2% of the pixels left out)"
+        )
         ax.set_ylabel("bad-2.0, non-occluded (%)")
         ax.set_ylim(bottom=0)
         axh.bar(centers[keep], 100 * share[keep], width * 0.9, color=GREY)
@@ -216,7 +293,9 @@ DEVICE_LABEL = {"mps": "Apple GPU", "cuda": "CUDA GPU", "cpu": "CPU"}
 
 
 def training_curves(results: Path, out: Path) -> None:
-    def read(name):
+    """Training logs of the learned methods."""
+
+    def read(name: str) -> list[dict] | None:
         p = results / name
         if not p.exists():
             return None
@@ -252,9 +331,19 @@ def training_curves(results: Path, out: Path) -> None:
         axes[1].set_title("TinyStereoNet: training loss")
         axes[1].set_xlabel("iteration (batch of 4 crops)")
         axes[1].set_ylabel("coarse + refined smooth-L1 (sum, px)")
-        axes[2].plot([float(r["elapsed_s"]) / 60 for r in tn], [float(r["val_bad2_noc"]) for r in tn], color=ORANGE, lw=2, marker="^", ms=4, label="TinyStereoNet")
+        axes[2].plot(
+            [float(r["elapsed_s"]) / 60 for r in tn],
+            [float(r["val_bad2_noc"]) for r in tn],
+            color=ORANGE,
+            lw=2,
+            marker="^",
+            ms=4,
+            label="TinyStereoNet",
+        )
     axes[2].set_title("Validation scenes: bad-2.0 during training")
-    axes[2].set_xlabel(f"wall-clock training time (min, {' / '.join(dict.fromkeys(devices)) or 'unknown device'})")
+    axes[2].set_xlabel(
+        f"wall-clock training time (min, {' / '.join(dict.fromkeys(devices)) or 'unknown device'})"
+    )
     axes[2].set_ylabel("bad-2.0, non-occluded (%)")
     axes[2].legend(frameon=False, fontsize=8)
     fig.tight_layout()
@@ -263,6 +352,7 @@ def training_curves(results: Path, out: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--cache", type=Path, required=True)
@@ -270,8 +360,22 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", type=Path, default=Path("docs/images"))
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    examples(args.data, args.cache, args.results, "test", ["Adirondack", "MotorcycleE"], args.out / "examples_middlebury.png")
-    examples(args.data, args.cache, args.results, "test", ["electro_3l", "electro_3s"], args.out / "examples_eth3d.png")
+    examples(
+        args.data,
+        args.cache,
+        args.results,
+        "test",
+        ["Adirondack", "MotorcycleE"],
+        args.out / "examples_middlebury.png",
+    )
+    examples(
+        args.data,
+        args.cache,
+        args.results,
+        "test",
+        ["electro_3l", "electro_3s"],
+        args.out / "examples_eth3d.png",
+    )
     metric_bars(args.results, "test", args.out / "metrics_test.png")
     error_vs_disparity(args.results, "test", args.out / "error_vs_disparity.png")
     training_curves(args.results, args.out / "training_curves.png")

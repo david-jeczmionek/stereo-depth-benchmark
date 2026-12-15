@@ -60,9 +60,12 @@ def blur_rows(img: np.ndarray) -> np.ndarray:
 
 
 def perturb(pair: StereoPair, condition: str) -> StereoPair:
+    """The pair with its right image shifted vertically (or only blurred) for ``condition``."""
     if condition == "none":
         return pair
-    right = blur_rows(pair.right) if condition == "blur_only" else shift_rows(pair.right, DY[condition])
+    right = (
+        blur_rows(pair.right) if condition == "blur_only" else shift_rows(pair.right, DY[condition])
+    )
     return dataclasses.replace(pair, right=right)
 
 
@@ -72,6 +75,7 @@ def is_perfect(pair: StereoPair) -> bool:
 
 
 def run(data: Path, results: Path, weights: Path, only: list[str] | None = None) -> list[dict]:
+    """Score the methods on the perfectly rectified MiddEval3 pairs under each vertical shift."""
     set_threads()
     methods = build_methods(results, weights, only or METHODS)
     pairs = [p for p in load_middeval3(data) if is_perfect(p)]
@@ -82,9 +86,21 @@ def run(data: Path, results: Path, weights: Path, only: list[str] | None = None)
             for m in methods:
                 e = disparity_errors(m(q), pair.gt, pair.mask_noc)
                 rows.append(
-                    {"pair": pair.name, "condition": cond, "dy_px": DY[cond], "method": m.key, "bad2_noc": e["bad2"], "bad1_noc": e["bad1"], "epe_noc": e["epe"]}
+                    {
+                        "pair": pair.name,
+                        "condition": cond,
+                        "dy_px": DY[cond],
+                        "method": m.key,
+                        "bad2_noc": e["bad2"],
+                        "bad1_noc": e["bad1"],
+                        "epe_noc": e["epe"],
+                    }
                 )
-            print(f"{pair.name} {cond}: " + "  ".join(f"{r['method']}={r['bad2_noc']:.1f}" for r in rows[-len(methods) :]), flush=True)
+            print(
+                f"{pair.name} {cond}: "
+                + "  ".join(f"{r['method']}={r['bad2_noc']:.1f}" for r in rows[-len(methods) :]),
+                flush=True,
+            )
     return rows
 
 
@@ -92,12 +108,26 @@ def summarise(rows: list[dict]) -> list[dict]:
     """Mean over pairs per condition and method, and the change against ``none``."""
     out = []
     methods = list(dict.fromkeys(r["method"] for r in rows))
-    base = {m: float(np.mean([r["bad2_noc"] for r in rows if r["method"] == m and r["condition"] == "none"])) for m in methods}
+    base = {
+        m: float(
+            np.mean([r["bad2_noc"] for r in rows if r["method"] == m and r["condition"] == "none"])
+        )
+        for m in methods
+    }
     for cond in dict.fromkeys(r["condition"] for r in rows):
         for m in methods:
             sel = [r for r in rows if r["method"] == m and r["condition"] == cond]
             mean = float(np.mean([r["bad2_noc"] for r in sel]))
-            out.append({"condition": cond, "dy_px": sel[0]["dy_px"], "method": m, "n_pairs": len(sel), "mean_bad2_noc": mean, "change_vs_none": mean - base[m]})
+            out.append(
+                {
+                    "condition": cond,
+                    "dy_px": sel[0]["dy_px"],
+                    "method": m,
+                    "n_pairs": len(sel),
+                    "mean_bad2_noc": mean,
+                    "change_vs_none": mean - base[m],
+                }
+            )
     return out
 
 
@@ -110,6 +140,7 @@ def _write(rows: list[dict], path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--results", type=Path, default=Path("results"))
@@ -120,7 +151,10 @@ def main(argv: list[str] | None = None) -> None:
     summary = summarise(rows)
     _write(summary, args.results / "vshift_summary.csv")
     for r in summary:
-        print(f"{r['condition']:10s} {r['method']:11s} bad-2.0 noc {r['mean_bad2_noc']:6.2f}  ({r['change_vs_none']:+.2f})")
+        print(
+            f"{r['condition']:10s} {r['method']:11s} bad-2.0 noc {r['mean_bad2_noc']:6.2f}  "
+            f"({r['change_vs_none']:+.2f})"
+        )
 
 
 if __name__ == "__main__":

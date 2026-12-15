@@ -11,8 +11,21 @@ from stereobench.prepare import downsample_disparity, downsample_scene, nonocc_f
 # The 15 MiddEval3 training pairs (all used as test pairs here). Ten of their
 # twelve scenes are also Middlebury 2014 scenes.
 MIDDEVAL3_TRAINING = [
-    "Adirondack", "ArtL", "Jadeplant", "Motorcycle", "MotorcycleE", "Piano", "PianoL", "Pipes",
-    "Playroom", "Playtable", "PlaytableP", "Recycle", "Shelves", "Teddy", "Vintage",
+    "Adirondack",
+    "ArtL",
+    "Jadeplant",
+    "Motorcycle",
+    "MotorcycleE",
+    "Piano",
+    "PianoL",
+    "Pipes",
+    "Playroom",
+    "Playtable",
+    "PlaytableP",
+    "Recycle",
+    "Shelves",
+    "Teddy",
+    "Vintage",
 ]
 
 
@@ -65,7 +78,12 @@ def test_downsample_scene_scales_calibration_and_masks(tmp_path):
     out = downsample_scene(files, 4)
     c = parse_calib(out["calib.txt"])
     assert c["ndisp"] == 25 and c["doffs"] == pytest.approx(5.0)
-    assert c["width"] == 8 and c["height"] == 2 and c["vmin"] == pytest.approx(2.0) and c["vmax"] == pytest.approx(4.0)
+    assert (
+        c["width"] == 8
+        and c["height"] == 2
+        and c["vmin"] == pytest.approx(2.0)
+        and c["vmax"] == pytest.approx(4.0)
+    )
     assert c["cam0"][0, 0] == pytest.approx(250.0) and c["cam0"][0, 2] == pytest.approx(4.0)
     assert c["cam1"][0, 2] == pytest.approx(9.0) and c["cam0"][2, 2] == 1
     assert out["im0.png"].shape == (2, 8, 3)

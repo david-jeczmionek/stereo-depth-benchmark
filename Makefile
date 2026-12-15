@@ -14,7 +14,25 @@ export STEREO_THREADS = $(THREADS)
 export OMP_NUM_THREADS = $(THREADS)
 export NUMBA_NUM_THREADS = $(THREADS)
 
-.PHONY: all venv data search train eval train-fit vshift stats figures test kitti clean
+.PHONY: help all venv data search train eval train-fit vshift stats figures test lint format kitti clean
+
+help:
+	@echo 'Targets:'
+	@echo '  all        every step below, from download to figures (overwrites results/ and weights/)'
+	@echo '  venv       create .venv from requirements-lock.txt'
+	@echo '  data       download and prepare the datasets, write the data reports'
+	@echo '  search     parameter search for SGBM and census SGM'
+	@echo '  train      train MC-CNN and TinyStereoNet, search the MC-CNN SGM parameters'
+	@echo '  eval       evaluate on the test split'
+	@echo '  train-fit  score the methods on their training scenes'
+	@echo '  vshift     vertical-shift test on perfectly rectified pairs'
+	@echo '  stats      bootstrap intervals and sign tests'
+	@echo '  figures    write the figures to docs/images'
+	@echo '  kitti      evaluate on KITTI 2015 (needs a manual download)'
+	@echo '  test       run the test suite'
+	@echo '  lint       ruff check and ruff format --check'
+	@echo '  format     apply ruff format and safe lint fixes'
+	@echo '  clean      remove build and test caches'
 
 # Every step reruns from scratch (the committed results/ and weights/ are overwritten).
 all: data search train eval train-fit vshift stats figures
@@ -35,8 +53,9 @@ search:
 	$(PY) -m stereobench.search sgm --data $(DATA) --results results
 
 # Training length is a step count, so results do not depend on the hardware's speed (CPU-only
-# training was not run and is expected to take many hours). TinyStereoNet: cosine schedule planned over 3,000 steps, stopped
-# at 2,682, where the 30-minute budget of the committed run ended.
+# training was not run and is expected to take many hours). TinyStereoNet: cosine schedule
+# planned over 3,000 steps, stopped at 2,682, where the 30-minute budget of the committed run
+# ended.
 train:
 	$(PY) -m stereobench.mccnn --data $(DATA) --out weights/mccnn.pt --results results
 	$(PY) -m stereobench.search mccnn --data $(DATA) --results results --weights weights/mccnn.pt
@@ -70,6 +89,14 @@ kitti:
 
 test:
 	STEREO_DATA=$(DATA) $(PY) -m pytest -q
+
+lint:
+	$(PY) -m ruff check .
+	$(PY) -m ruff format --check .
+
+format:
+	$(PY) -m ruff check --fix .
+	$(PY) -m ruff format .
 
 # Build and test caches only; results/ and weights/ are kept (`make all` overwrites them).
 clean:

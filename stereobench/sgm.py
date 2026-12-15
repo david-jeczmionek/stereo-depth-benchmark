@@ -73,7 +73,9 @@ def _popcount64(x: np.uint64) -> np.uint64:
 
 
 @nb.njit(cache=True, parallel=True)
-def census_cost_volume(cl: np.ndarray, cr: np.ndarray, ndisp: int, invalid_cost: float) -> np.ndarray:
+def census_cost_volume(
+    cl: np.ndarray, cr: np.ndarray, ndisp: int, invalid_cost: float
+) -> np.ndarray:
     """Hamming distance between left census at x and right census at x - d.
 
     Disparities that point outside the right image get ``invalid_cost`` so
@@ -92,7 +94,9 @@ def census_cost_volume(cl: np.ndarray, cr: np.ndarray, ndisp: int, invalid_cost:
     return C
 
 
-def census_cost(left: np.ndarray, right: np.ndarray, ndisp: int, wh: int = 7, ww: int = 9) -> np.ndarray:
+def census_cost(
+    left: np.ndarray, right: np.ndarray, ndisp: int, wh: int = 7, ww: int = 9
+) -> np.ndarray:
     """Census cost volume (H, W, ndisp) for float grayscale images."""
     if wh * ww - 1 > 64:
         raise ValueError("census window must have at most 65 pixels")
@@ -215,9 +219,13 @@ def aggregate(
     S = np.zeros_like(C)
     for dy, dx in dirs:
         if dy == 0:
-            _aggregate_horizontal(C, S, I, np.float32(P1), np.float32(P2), np.float32(tau), np.float32(q), dx)
+            _aggregate_horizontal(
+                C, S, I, np.float32(P1), np.float32(P2), np.float32(tau), np.float32(q), dx
+            )
         else:
-            _aggregate_rows(C, S, I, np.float32(P1), np.float32(P2), np.float32(tau), np.float32(q), dy, dx)
+            _aggregate_rows(
+                C, S, I, np.float32(P1), np.float32(P2), np.float32(tau), np.float32(q), dy, dx
+            )
     return S
 
 
@@ -333,11 +341,14 @@ class SGMParams:
     lr_thresh: float = 1.0
 
     def to_dict(self) -> dict:
+        """Parameters as a plain dictionary (as stored in the results)."""
         return asdict(self)
 
 
 @dataclass
 class SGMOutput:
+    """Disparity maps produced by one SGM run, all in pixels."""
+
     disp: np.ndarray  # dense, after hole filling (what is scored)
     raw: np.ndarray  # after WTA/subpixel/median, before LR rejection
     valid: np.ndarray  # pixels that passed the LR check

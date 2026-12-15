@@ -105,7 +105,7 @@ MB2014Q_FILES = ("calib.txt", "disp0GT.pfm", "mask0nocc.png", "im0.png", "im1.pn
 
 
 def _is_complete(root: Path, members: list[tuple[str, int]]) -> bool:
-    """True if every archive member (name, size in bytes; size -1 for folders) exists under ``root``."""
+    """True if every archive member (name, size in bytes; -1 for folders) exists under ``root``."""
     for name, size in members:
         path = root / name
         if not path.exists() or (size >= 0 and path.stat().st_size != size):
@@ -114,8 +114,11 @@ def _is_complete(root: Path, members: list[tuple[str, int]]) -> bool:
 
 
 def prepare_mb2014(data: Path) -> None:
+    """Build the quarter-resolution Middlebury 2014 scenes from the downloaded archives."""
     dst_root = data / "mb2014Q"
-    tmp_root = data / "mb2014Q.partial"  # outside mb2014Q, so the loader never sees a half-written scene
+    tmp_root = (
+        data / "mb2014Q.partial"
+    )  # outside mb2014Q, so the loader never sees a half-written scene
     for scene in MB2014_EXTRA_SCENES:
         dst = dst_root / scene
         if all((dst / n).exists() for n in MB2014Q_FILES):
@@ -160,7 +163,7 @@ def extract_middeval3(data: Path) -> None:
 
 
 def extract_eth3d(data: Path) -> None:
-    """Extract each archive into a temporary folder and rename it into place, unless it is complete."""
+    """Extract each archive into a temporary folder and rename it into place unless complete."""
     import py7zr
 
     root = data / "eth3d"
@@ -188,7 +191,12 @@ def extract_kitti(data: Path) -> bool:
     zpath = root / "data_scene_flow.zip"
     if not zpath.exists():
         return False
-    keep = ("training/image_2/", "training/image_3/", "training/disp_noc_0/", "training/disp_occ_0/")
+    keep = (
+        "training/image_2/",
+        "training/image_3/",
+        "training/disp_noc_0/",
+        "training/disp_occ_0/",
+    )
     n_done = 0
     with zipfile.ZipFile(zpath) as z:
         for info in z.infolist():
@@ -203,6 +211,7 @@ def extract_kitti(data: Path) -> bool:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     p = argparse.ArgumentParser(description="unpack and downsample the stereo datasets")
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--kitti", action="store_true", help="only extract KITTI 2015")

@@ -32,10 +32,13 @@ class SGBMParams:
     mode: str = "hh"
 
     def to_dict(self) -> dict:
+        """Parameters as a plain dictionary (as stored in the results)."""
         return asdict(self)
 
 
-def opencv_sgbm(left: np.ndarray, right: np.ndarray, ndisp: int, p: SGBMParams) -> tuple[np.ndarray, np.ndarray]:
+def opencv_sgbm(
+    left: np.ndarray, right: np.ndarray, ndisp: int, p: SGBMParams
+) -> tuple[np.ndarray, np.ndarray]:
     """Dense disparity from cv2.StereoSGBM plus its validity mask.
 
     OpenCV leaves the first ``numDisparities`` columns undefined because the

@@ -13,10 +13,12 @@ import os
 
 
 def n_threads() -> int:
+    """Thread budget from ``STEREO_THREADS`` (default 3)."""
     return int(os.environ.get("STEREO_THREADS", "3"))
 
 
 def set_threads(n: int | None = None) -> int:
+    """Apply the thread budget to OpenMP, Numba, OpenCV and PyTorch; returns the number used."""
     n = n or n_threads()
     os.environ.setdefault("OMP_NUM_THREADS", str(n))
     import cv2

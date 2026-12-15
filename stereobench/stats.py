@@ -67,6 +67,7 @@ MIN_CLUSTERS = 10  # below this a cluster bootstrap is not meaningful
 
 
 def scene_of(dataset: str, pair: str) -> str:
+    """Scene identity of a pair, so pairs of one scene are resampled together."""
     if dataset == "middeval3":
         return _middeval3_group(pair)
     if dataset == "eth3d":
@@ -74,7 +75,9 @@ def scene_of(dataset: str, pair: str) -> str:
     return pair
 
 
-def bootstrap_ci(diff: np.ndarray, clusters: np.ndarray | None = None, n_boot: int = N_BOOT, seed: int = SEED) -> tuple[float, float]:
+def bootstrap_ci(
+    diff: np.ndarray, clusters: np.ndarray | None = None, n_boot: int = N_BOOT, seed: int = SEED
+) -> tuple[float, float]:
     """95 % percentile interval of the mean of ``diff``, resampling pairs or whole clusters."""
     rng = np.random.default_rng(seed)
     if clusters is None:
@@ -146,7 +149,9 @@ def compare(a: np.ndarray, b: np.ndarray, names: list[str], clusters: np.ndarray
         if len(set(clusters)) >= MIN_CLUSTERS:
             out["ci95_scene_lo"], out["ci95_scene_hi"] = bootstrap_ci(diff, clusters)
         else:  # too few scenes for an interval: list them instead
-            out["cluster_mean_diffs"] = "; ".join(f"{c} {diff[clusters == c].mean():+.2f}" for c in sorted(set(clusters)))
+            out["cluster_mean_diffs"] = "; ".join(
+                f"{c} {diff[clusters == c].mean():+.2f}" for c in sorted(set(clusters))
+            )
     if n > 2:
         loo = np.array([np.delete(diff, i).mean() for i in range(n)])
         k = int(np.argmax(np.abs(loo - diff.mean())))
@@ -175,7 +180,10 @@ def paired_table(rows: list[dict]) -> list[dict]:
         absent = sorted({m for pair in CONTRASTS for m in pair} - present)
         if absent:
             dropped = sum(1 for ma, mb in CONTRASTS if ma in absent or mb in absent)
-            warnings.warn(f"{ds}: no rows for {absent}; {dropped} of {len(CONTRASTS)} contrasts are left out", stacklevel=2)
+            warnings.warn(
+                f"{ds}: no rows for {absent}; {dropped} of {len(CONTRASTS)} contrasts are left out",
+                stacklevel=2,
+            )
         for metric, region in METRICS:
             for ma, mb in CONTRASTS:
                 va, vb = val.get((ds, ma, region, metric)), val.get((ds, mb, region, metric))
@@ -185,12 +193,22 @@ def paired_table(rows: list[dict]) -> list[dict]:
                 a = np.array([va[n] for n in names])
                 b = np.array([vb[n] for n in names])
                 clusters = np.array([scene_of(ds, n) for n in names])
-                out.append({"dataset": ds, "metric": metric, "region": region, "method_a": ma, "method_b": mb, **compare(a, b, names, clusters)})
+                out.append(
+                    {
+                        "dataset": ds,
+                        "metric": metric,
+                        "region": region,
+                        "method_a": ma,
+                        "method_b": mb,
+                        **compare(a, b, names, clusters),
+                    }
+                )
     return out
 
 
 def rectification_split(rows: list[dict], perfect: set[str]) -> list[dict]:
-    """Mean bad-2.0 noc difference of the headline contrasts on perfectly and imperfectly rectified MiddEval3 pairs."""
+    """Mean bad-2.0 noc difference of the headline contrasts on perfectly and imperfectly
+    rectified MiddEval3 pairs."""
     val: dict = defaultdict(dict)
     for r in rows:
         if r["dataset"] == "middeval3" and r["region"] == "noc":
@@ -200,7 +218,10 @@ def rectification_split(rows: list[dict], perfect: set[str]) -> list[dict]:
         if ma not in HEADLINE or mb not in HEADLINE or ma not in val or mb not in val:
             continue
         names = sorted(set(val[ma]) & set(val[mb]))
-        for label, group in (("perfect", [n for n in names if n in perfect]), ("imperfect", [n for n in names if n not in perfect])):
+        for label, group in (
+            ("perfect", [n for n in names if n in perfect]),
+            ("imperfect", [n for n in names if n not in perfect]),
+        ):
             if not group:
                 continue
             d = np.array([val[ma][n] - val[mb][n] for n in group])
@@ -215,7 +236,9 @@ def rectification_split(rows: list[dict], perfect: set[str]) -> list[dict]:
                     "mean_diff": float(d.mean()),
                     "a_lower": int((d < 0).sum()),
                     "b_lower": int((d > 0).sum()),
-                    "pair_diffs": "; ".join(f"{n} {x:+.2f}" for n, x in zip(group, d)),
+                    "pair_diffs": "; ".join(
+                        f"{n} {x:+.2f}" for n, x in zip(group, d, strict=False)
+                    ),
                 }
             )
     return out
@@ -231,6 +254,7 @@ def write(table: list[dict], path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--results", type=Path, default=Path("results"))
     ap.add_argument("--split", default="test")
@@ -247,10 +271,17 @@ def main(argv: list[str] | None = None) -> None:
         if split:
             write(split, args.results / "test_rectification_split.csv")
     for r in table:
-        if r["metric"] == "bad2" and r["region"] == "noc" and r["method_b"] in HEADLINE and r["method_a"] in HEADLINE:
+        if (
+            r["metric"] == "bad2"
+            and r["region"] == "noc"
+            and r["method_b"] in HEADLINE
+            and r["method_a"] in HEADLINE
+        ):
             print(
-                f"{r['dataset']:9s} {r['method_a']:>10s} - {r['method_b']:<10s} {r['mean_diff']:+6.2f} "
-                f"[{r['ci95_lo']:+6.2f}, {r['ci95_hi']:+6.2f}]  lower on {r['a_lower']}/{r['n_pairs']}  p={r['sign_test_p']:.3f}"
+                f"{r['dataset']:9s} {r['method_a']:>10s} - {r['method_b']:<10s} "
+                f"{r['mean_diff']:+6.2f} "
+                f"[{r['ci95_lo']:+6.2f}, {r['ci95_hi']:+6.2f}]  "
+                f"lower on {r['a_lower']}/{r['n_pairs']}  p={r['sign_test_p']:.3f}"
             )
 
 

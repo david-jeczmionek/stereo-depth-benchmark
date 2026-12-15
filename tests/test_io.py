@@ -156,4 +156,6 @@ def test_kitti_split_runs_through_evaluate(tmp_path):
     s = json.loads((res / "kitti_summary.json").read_text())
     r = s["results"]["kitti2015"]["census_sgm"]["noc"]
     assert r["n_images"] == 2 and r["d1"] < 5.0 and r["pooled_d1"] < 5.0
-    assert (res / "kitti_per_image.csv").exists() and (res / "kitti_error_vs_disparity.csv").exists()
+    assert (res / "kitti_per_image.csv").exists() and (
+        res / "kitti_error_vs_disparity.csv"
+    ).exists()

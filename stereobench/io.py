@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import re
 from pathlib import Path
@@ -16,10 +17,7 @@ def read_pfm(src: str | Path | bytes) -> np.ndarray:
     PFM stores rows bottom-to-top and encodes endianness in the sign of the
     scale factor, so both must be undone. Unknown disparities stay ``inf``.
     """
-    if isinstance(src, (str, Path)):
-        data = Path(src).read_bytes()
-    else:
-        data = src
+    data = Path(src).read_bytes() if isinstance(src, (str, Path)) else src
     f = io.BytesIO(data)
     header = f.readline().decode("ascii").strip()
     if header not in ("Pf", "PF"):
@@ -68,8 +66,10 @@ def read_kitti_disparity(src: str | Path | bytes) -> tuple[np.ndarray, np.ndarra
     return disp, valid
 
 
-def write_kitti_disparity(path: str | Path, disp: np.ndarray, valid: np.ndarray | None = None) -> None:
-    """Encode a disparity map in KITTI's 16-bit PNG format (the tests use it to build KITTI fixtures)."""
+def write_kitti_disparity(
+    path: str | Path, disp: np.ndarray, valid: np.ndarray | None = None
+) -> None:
+    """Encode a disparity map in KITTI's 16-bit PNG format (used to build test fixtures)."""
     disp = np.asarray(disp, dtype=np.float64)
     if valid is None:
         valid = np.isfinite(disp) & (disp > 0)
@@ -98,10 +98,8 @@ def parse_calib(text: str) -> dict[str, float | np.ndarray]:
             nums = [float(v) for v in re.split(r"[\s;]+", m.group(1).strip()) if v]
             out[key] = np.array(nums, dtype=np.float64).reshape(3, 3)
         else:
-            try:
+            with contextlib.suppress(ValueError):
                 out[key] = float(val)
-            except ValueError:
-                pass
     return out
 
 
