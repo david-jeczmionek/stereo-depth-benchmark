@@ -158,13 +158,14 @@ and its load. `git checkout results docs/images` restores the committed files.
 
 ### Reproducing the results
 
-Approximate wall times with 3 threads on the Apple M3 Pro (`THREADS=3`, the
-default). The download, search and training rows are from the run that produced
-the committed results (`results/*_train.json` hold the training times).
+Approximate wall times, single observations with 3 threads on a shared Apple M3
+Pro (`THREADS=3`, the default); they grow with the load on the machine. The
+download, search and training rows are from the run that produced the committed
+results (`results/*_train.json` hold the training times).
 
 | result | command | time | needs |
 |---|---|---|---|
-| headline table, Middlebury and ETH3D columns (`results/test_summary.json`) | `make eval` | about 2 min | data (1.3 GB), committed weights |
+| headline table, Middlebury and ETH3D columns (`results/test_summary.json`) | `make eval` | a few minutes of CPU time; the wall time depends on how busy the GPU is (it runs MC-CNN and TinyStereoNet) | data (1.3 GB), committed weights |
 | paired intervals, "lower on k of n" (`results/test_paired.csv`) | `make stats` | 8 s | `make eval` |
 | fit on training scenes (`results/train_summary.json`) | `make train-fit` | 1 min | data |
 | vertical-shift test (`results/vshift_*.csv`) | `make vshift` | 14 s | data |
