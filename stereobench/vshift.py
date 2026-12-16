@@ -131,6 +131,50 @@ def summarise(rows: list[dict]) -> list[dict]:
     return out
 
 
+LABELS = {
+    "sgbm": "OpenCV SGBM",
+    "census_sgm": "Census SGM (8 paths)",
+    "mccnn_sgm": "MC-CNN + SGM",
+    "tinynet": "TinyStereoNet (end-to-end)",
+}
+
+
+def read_summary(path: Path) -> list[dict]:
+    """``results/vshift_summary.csv`` with the numeric columns as floats."""
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        for k in ("dy_px", "mean_bad2_noc", "change_vs_none"):
+            r[k] = float(r[k])
+        r["n_pairs"] = int(r["n_pairs"])
+    return rows
+
+
+def markdown_table(summary: list[dict]) -> str:
+    """docs/RESULTS.md table: bad-2.0 noc per condition, with the change against no shift."""
+    conds = list(dict.fromkeys(r["condition"] for r in summary))
+    by = {(r["method"], r["condition"]): r for r in summary}
+    head = {
+        "none": "no shift",
+        "blur_only": "vertical blur only",
+        "dy_0.5": "dy = +0.5 px",
+        "dy_1.0": "dy = +1 px",
+        "dy_-1.0": "dy = -1 px",
+    }
+    lines = [
+        "| method | " + " | ".join(head.get(c, c) for c in conds) + " |",
+        "|---|" + "---:|" * len(conds),
+    ]
+    for m in dict.fromkeys(r["method"] for r in summary):
+        cells = []
+        for c in conds:
+            r = by[(m, c)]
+            cell = f"{r['mean_bad2_noc']:.2f}"
+            cells.append(cell if c == "none" else f"{cell} ({r['change_vs_none']:+.2f})")
+        lines.append(f"| {LABELS.get(m, m)} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
 def _write(rows: list[dict], path: Path) -> None:
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
@@ -150,11 +194,7 @@ def main(argv: list[str] | None = None) -> None:
     _write(rows, args.results / "vshift_sensitivity.csv")
     summary = summarise(rows)
     _write(summary, args.results / "vshift_summary.csv")
-    for r in summary:
-        print(
-            f"{r['condition']:10s} {r['method']:11s} bad-2.0 noc {r['mean_bad2_noc']:6.2f}  "
-            f"({r['change_vs_none']:+.2f})"
-        )
+    print(markdown_table(read_summary(args.results / "vshift_summary.csv")))
 
 
 if __name__ == "__main__":

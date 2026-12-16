@@ -2,7 +2,17 @@ import numpy as np
 import pytest
 
 from stereobench.datasets import StereoPair
-from stereobench.vshift import CONDITIONS, blur_rows, is_perfect, perturb, shift_rows, summarise
+from stereobench.vshift import (
+    CONDITIONS,
+    _write,
+    blur_rows,
+    is_perfect,
+    markdown_table,
+    perturb,
+    read_summary,
+    shift_rows,
+    summarise,
+)
 
 
 def _img():
@@ -58,3 +68,19 @@ def test_summarise_gives_means_and_change_against_the_original():
     s = {r["condition"]: r for r in summarise(rows)}
     assert s["none"]["mean_bad2_noc"] == pytest.approx(15.0) and s["none"]["change_vs_none"] == 0
     assert s["dy_1.0"]["change_vs_none"] == pytest.approx(6.0) and s["dy_1.0"]["n_pairs"] == 2
+
+
+def test_markdown_table_from_the_written_summary(tmp_path):
+    rows = [
+        {"pair": p, "condition": c, "dy_px": dy, "method": "census_sgm", "bad2_noc": b + extra}
+        for p, b in (("a", 10.0), ("b", 20.0))
+        for c, dy, extra in (("none", 0.0, 0.0), ("dy_0.5", 0.5, 2.5))
+    ]
+    _write(summarise(rows), tmp_path / "s.csv")
+    summary = read_summary(tmp_path / "s.csv")
+    assert summary[1]["change_vs_none"] == 2.5 and summary[1]["n_pairs"] == 2
+    assert markdown_table(summary).splitlines() == [
+        "| method | no shift | dy = +0.5 px |",
+        "|---|---:|---:|",
+        "| Census SGM (8 paths) | 15.00 | 17.50 (+2.50) |",
+    ]

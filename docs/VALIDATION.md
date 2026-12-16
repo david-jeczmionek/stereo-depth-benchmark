@@ -139,6 +139,8 @@ Two stub pairs of different size with known per-column errors go through
 - Row shifts move the content by the stated amount and replicate the border.
 - The blur-only control does not shift.
 - Only the right image changes; the left image and ground truth are reused.
+- The summary written to CSV reads back as numbers and renders as the
+  markdown table used in `docs/RESULTS.md`.
 
 ## KITTI 2015 (`tests/test_io.py`)
 
