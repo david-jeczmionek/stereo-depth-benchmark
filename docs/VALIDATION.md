@@ -150,6 +150,12 @@ Two stub pairs of different size with known per-column errors go through
 - A run of the two classical methods (OpenCV SGBM, census SGM) through the
   whole `kitti` evaluation on that archive.
 
+## Documentation (`tests/test_docs.py`)
+
+- Every cell of the README headline table and of the two tables in
+  `docs/RESULTS.md` equals `results/test_summary.json` rounded as printed, and
+  the bold cell is the lowest of its column.
+
 ## Data checks (`tests/test_data.py`, local only)
 
 - Split sizes and no scene in two splits; nested masks.
