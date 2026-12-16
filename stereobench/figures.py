@@ -33,8 +33,7 @@ def dataset_label(summary: dict, ds: str) -> str:
     return f"{DATASET_NAME[ds]}{sep}{n} pairs)"
 
 
-GT_CMAP = plt.get_cmap("viridis").copy()
-GT_CMAP.set_bad(BLACK)  # no ground truth is black in every panel
+GT_CMAP = plt.get_cmap("viridis").with_extremes(bad=BLACK)  # no ground truth is black
 SHORT = {
     "sgbm_default": "OpenCV SGBM\nuntuned",
     "sgbm": "OpenCV SGBM\ntuned",
