@@ -1,8 +1,12 @@
+import csv
+import math
+
 import numpy as np
 import pytest
 
 from stereobench.stats import (
     MIN_CLUSTERS,
+    N_FLIPS,
     bootstrap_ci,
     compare,
     paired_table,
@@ -10,6 +14,7 @@ from stereobench.stats import (
     sign_flip_p,
     sign_test_p,
 )
+from stereobench.stats import main as stats_main
 
 
 def test_sign_test_exact_values():
@@ -68,6 +73,45 @@ def test_sign_flip_permutation_exact_values():
     assert sign_flip_p(d) == pytest.approx(2 / 64)
     # three clusters flip as blocks: 8 patterns, so the p-value cannot go below 2 / 8
     assert sign_flip_p(d, np.array(["a", "a", "b", "b", "c", "c"])) == pytest.approx(2 / 8)
+
+
+def test_sign_flip_monte_carlo_above_20_units():
+    """KITTI has 200 pairs: too many to enumerate, so the p-value is estimated."""
+    # 30 differences of +-1 with 10 negative: the flipped sum is 2B - 30 with
+    # B ~ Binomial(30, 1/2), so the exact p-value is P(|2B - 30| >= 10).
+    d = np.array([1.0] * 20 + [-1.0] * 10)
+    exact = sum(math.comb(30, k) for k in range(31) if abs(2 * k - 30) >= 10) / 2**30
+    p = sign_flip_p(d)
+    assert p == pytest.approx(exact, abs=0.005)
+    assert p == sign_flip_p(d)  # fixed seed
+    assert sign_flip_p(np.ones(200)) == pytest.approx(1 / (1 + N_FLIPS))  # never 0
+    assert sign_flip_p(np.array([1.0, -1.0] * 100)) == 1.0
+    assert sign_flip_p(d, np.repeat(np.arange(15), 2)) <= 1.0  # 15 clusters: exact again
+
+
+def test_stats_runs_on_200_kitti_pairs(tmp_path):
+    rng = np.random.default_rng(0)
+    rows = []
+    for i in range(200):
+        for method, shift in (("sgbm", 1.0), ("census_sgm", 0.0)):
+            for region in ("noc", "all"):
+                v = {m: float(rng.normal(5 + shift, 1)) for m in ("bad2", "bad1", "d1", "epe")}
+                rows.append(
+                    {"dataset": "kitti2015", "pair": f"{i:06d}_10", "method": method}
+                    | {"region": region}
+                    | v
+                )
+    with open(tmp_path / "kitti_per_image.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    with pytest.warns(UserWarning, match="no rows for"):
+        stats_main(["--results", str(tmp_path), "--split", "kitti"])
+    with open(tmp_path / "kitti_paired.csv") as f:
+        table = list(csv.DictReader(f))
+    r = next(t for t in table if t["metric"] == "bad2" and t["region"] == "noc")
+    assert int(r["n_pairs"]) == 200 and float(r["perm_p"]) < 0.001
+    assert float(r["perm_p_scene"]) == float(r["perm_p"])  # one scene per KITTI pair
 
 
 def test_scene_interval_needs_enough_scenes():

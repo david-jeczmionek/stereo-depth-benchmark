@@ -13,9 +13,11 @@ metric and region) this writes
   scene-level bootstrap, so its intervals treat the 12 pairs as independent
   and are optimistic;
 * how many pairs each method wins, and an exact two-sided sign test;
-* an exact sign-flip permutation test of the mean difference, over pairs
-  and over scenes (all signs within one scene or location flip together).
-  With 3 ETH3D locations the scene-level p-value cannot go below 0.25;
+* a sign-flip permutation test of the mean difference, over pairs and over
+  scenes (all signs within one scene or location flip together). It is exact
+  for up to 20 units and a seeded Monte Carlo estimate above that (KITTI has
+  200 pairs). With 3 ETH3D locations the scene-level p-value cannot go below
+  0.25;
 * for datasets with too few scenes for a bootstrap, the mean difference in
   each scene or location (``cluster_mean_diffs``);
 * the pair whose removal changes the difference most, and both means
@@ -103,22 +105,36 @@ def sign_test_p(wins_a: int, wins_b: int) -> float:
     return min(1.0, 2 * tail)
 
 
-def sign_flip_p(diff: np.ndarray, clusters: np.ndarray | None = None) -> float:
-    """Exact two-sided sign-flip permutation p-value of the mean of ``diff``.
+EXACT_MAX_UNITS = 20
+N_FLIPS = 100_000
+
+
+def sign_flip_p(
+    diff: np.ndarray, clusters: np.ndarray | None = None, n_flips: int = N_FLIPS, seed: int = 0
+) -> float:
+    """Two-sided sign-flip permutation p-value of the mean of ``diff``.
 
     Under the null hypothesis each paired difference is as likely positive as
-    negative, so every pattern of sign flips is enumerated (2^n patterns; n is
-    at most 15 here). With ``clusters`` all pairs of one cluster flip together.
+    negative. With at most ``EXACT_MAX_UNITS`` units every pattern of sign
+    flips is enumerated (2^n patterns) and the p-value is exact. With more
+    units (KITTI: 200 pairs) ``n_flips`` random patterns are drawn with a fixed
+    seed and the p-value is (1 + hits) / (1 + n_flips), which never reports 0.
+    With ``clusters`` all pairs of one cluster flip together.
     """
     if clusters is None:
         units = diff.astype(np.float64)
     else:
         units = np.array([diff[clusters == c].sum() for c in sorted(set(clusters))], np.float64)
-    if len(units) > 20:
-        raise ValueError("exact enumeration is meant for at most 20 units")
-    signs = np.array(list(itertools.product((1.0, -1.0), repeat=len(units))))
-    stat = np.abs(signs @ units)
-    return float(np.mean(stat >= abs(units.sum()) - 1e-12))
+    observed = abs(units.sum()) - 1e-12
+    if len(units) <= EXACT_MAX_UNITS:
+        signs = np.array(list(itertools.product((1.0, -1.0), repeat=len(units))))
+        return float(np.mean(np.abs(signs @ units) >= observed))
+    rng = np.random.default_rng(seed)
+    hits = 0
+    for start in range(0, n_flips, 10_000):
+        signs = rng.choice((1.0, -1.0), size=(min(10_000, n_flips - start), len(units)))
+        hits += int((np.abs(signs @ units) >= observed).sum())
+    return (1 + hits) / (1 + n_flips)
 
 
 def compare(a: np.ndarray, b: np.ndarray, names: list[str], clusters: np.ndarray | None) -> dict:

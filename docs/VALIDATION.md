@@ -117,7 +117,10 @@ Two stub pairs of different size with known per-column errors go through
 ## Paired statistics (`tests/test_stats.py`)
 
 - Exact sign-test values and exact sign-flip permutation values, by pair and
-  by cluster.
+  by cluster. Above 20 units the Monte Carlo p-value matches a closed-form
+  binomial value, is reproducible and never 0.
+- The `stats` step runs on a synthetic 200-pair KITTI table (the exact
+  enumeration alone would fail there).
 - A bootstrap interval that contains a known shift, and whose width matches
   1.96 standard errors on 100 values.
 - Zero difference for identical inputs.
