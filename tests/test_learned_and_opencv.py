@@ -222,7 +222,8 @@ def test_tinynet_loss_ignores_pixels_without_usable_ground_truth():
         > 100
     )
     none = torch.full((1, 1, 4), float("nan"))
-    assert float(masked_loss(coarse, refined.requires_grad_(), none)) == 0.0
+    loss = masked_loss(coarse, refined.requires_grad_(), none)
+    assert loss.requires_grad and float(loss.detach()) == 0.0  # still differentiable
 
 
 def test_tinynet_predict_calls_the_network_and_returns_its_refined_output():
