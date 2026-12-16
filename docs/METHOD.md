@@ -48,12 +48,14 @@ parallel `3way` variant). Both images are padded on the left
 by `numDisparities` columns before matching and the result is cropped again;
 without this OpenCV leaves the leftmost `numDisparities` columns empty.
 Parameters come from a search on the train and val scenes only
-(`stereobench/search.py`, all 112 evaluated settings in
+(`stereobench/search.py`, all 209 evaluated settings in
 `results/search_sgbm.csv`): 64 random settings from a grid over block size,
 P1/P2, uniqueness ratio, speckle window, pre-filter cap, `disp12MaxDiff` and
 mode (5-path, 8-path, 3-way), then coordinate descent from the best one (one
-parameter at a time over a wider range, at most three rounds, stopping early
-when a round brings nothing). The objective is the mean bad-2.0 on
+parameter at a time over a wider range that also covers the speckle range, at
+most six rounds, stopping early when a round brings nothing). The pre-filter
+cap stops at 127: OpenCV clips the prefiltered intensities to 0..2 x cap and
+stores them in 8 bits. The objective is the mean bad-2.0 on
 non-occluded pixels over the 28 train+val pairs.
 
 **Own SGM** (`stereobench/sgm.py`, numpy + numba, under 400 lines). Census
@@ -64,9 +66,10 @@ winner-takes-all with a parabola fit for subpixel disparity, the right-view
 disparity read from the same aggregated volume along `x - d` (Hirschmueller
 2008, no second aggregation), 3 x 3 median filter, left-right check with a
 1 px threshold, background filling. P1, P2, q and tau are searched the same way
-(coarse grid, then coordinate descent; `results/search_sgm.csv`) for 8 paths;
-the 4-path row reuses the 8-path parameters. The "WTA" rows run this pipeline
-with `paths = 0`: only the aggregation is skipped.
+(coarse grid, then coordinate descent), separately for 8 paths
+(`results/search_sgm.csv`) and 4 paths (`results/search_sgm4.csv`). The "WTA"
+rows run this pipeline with `paths = 0` and the 8-path parameters: only the
+aggregation is skipped.
 
 **Learned matching cost, MC-CNN-fast** (`stereobench/mccnn.py`). A Siamese
 network of five 3 x 3 convolutions with 64 channels (148k parameters) maps an

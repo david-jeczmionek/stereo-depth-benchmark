@@ -207,6 +207,7 @@ def write_params(results, mccnn=None):
     files = {
         "sgbm": SGBMParams().to_dict(),
         "sgm": SGMParams().to_dict(),
+        "sgm4": SGMParams(P1=6.0, paths=4).to_dict(),
         "mccnn": mccnn or SGMParams().to_dict(),
     }
     for name, params in files.items():
@@ -227,9 +228,13 @@ def test_missing_search_results_stop_the_run(tmp_path):
     with pytest.raises(SystemExit, match=r"sgm\.json"):
         build_methods(tmp_path, none, allow_missing=True)  # skips weights, never parameters
     write_params(tmp_path)
-    got = {m.key: m for m in build_methods(tmp_path, none, ["sgbm", "census_sgm"])}
+    got = {m.key: m for m in build_methods(tmp_path, none, ["sgbm", "census_sgm4", "census_sgm"])}
     assert got["sgbm"].info == SGBMParams().to_dict()
     assert got["census_sgm"].info == SGMParams().to_dict()
+    assert got["census_sgm4"].info == SGMParams(P1=6.0, paths=4).to_dict()  # its own search
+    (tmp_path / "params" / "sgm4.json").unlink()
+    with pytest.raises(SystemExit, match=r"sgm4\.json"):
+        build_methods(tmp_path, none, ["census_sgm4"])
 
 
 def test_build_methods_weight_and_key_checks(tmp_path, capsys):

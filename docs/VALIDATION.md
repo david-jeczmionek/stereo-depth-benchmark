@@ -99,7 +99,15 @@ Two stub pairs of different size with known per-column errors go through
   gain.
 - The OpenCV and census-SGM searches load only `trainval`, the learned-cost
   search only `val`; both training scripts load `train` and `val`. None loads
-  `test`.
+  `test`. The 4-path census SGM search starts from a 4-path grid and writes its
+  own `params/sgm4.json`, which the evaluation uses (`tests/test_evaluate.py`).
+- The refinement ranges extend past the optima of the earlier, narrower
+  search, and no searched parameter of a committed optimum
+  (`results/params/*.json`) sits on an end of its range, except at hard limits
+  (block size 1, uniqueness, speckle window and speckle range 0, pre-filter cap
+  127).
+- Each committed search stopped after a round without gain, within the round
+  limit, and its best row matches the parameter file.
 
 ## Loaders and split (`tests/test_datasets.py`, `tests/test_prepare.py`)
 

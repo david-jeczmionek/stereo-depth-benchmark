@@ -41,7 +41,7 @@ ALL_KEYS = CLASSICAL_KEYS + list(WEIGHT_FILE)
 PARAM_FILE = {
     "sgbm": "sgbm",
     "census_wta": "sgm",
-    "census_sgm4": "sgm",
+    "census_sgm4": "sgm4",
     "census_sgm": "sgm",
     "mccnn_wta": "mccnn",
     "mccnn_sgm": "mccnn",
@@ -116,29 +116,35 @@ def build_methods(
         )
     if "sgm" in params:
         sgm_p = SGMParams(**params["sgm"])
-        sgm4_p = SGMParams(**{**sgm_p.to_dict(), "paths": 4})
         census_wta_p = SGMParams(**{**sgm_p.to_dict(), "paths": 0})
-        methods += [
+        methods.append(
             Method(
                 "census_wta",
                 "Census WTA",
                 lambda p: (
                     sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, census_wta_p).disp
                 ),
-            ),
+            )
+        )
+    if "sgm4" in params:
+        sgm4_p = SGMParams(**{**params["sgm4"], "paths": 4})
+        methods.append(
             Method(
                 "census_sgm4",
                 "Census SGM (4 paths)",
                 lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm4_p).disp,
                 info=sgm4_p.to_dict(),
-            ),
+            )
+        )
+    if "sgm" in params:
+        methods.append(
             Method(
                 "census_sgm",
                 "Census SGM (8 paths)",
                 lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm_p).disp,
                 info=sgm_p.to_dict(),
-            ),
-        ]
+            )
+        )
 
     mccnn_w = weights_dir / "mccnn.pt"
     if {"mccnn_wta", "mccnn_sgm"} & set(wanted):

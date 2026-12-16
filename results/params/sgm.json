@@ -1,14 +1,14 @@
 {
   "params": {
-    "P1": 24.0,
-    "P2": 160.0,
+    "P1": 56.0,
+    "P2": 256.0,
     "paths": 8,
     "tau": 15.0,
     "q": 4,
     "median": 3,
     "lr_thresh": 1.0
   },
-  "objective_mean_bad2_noc": 5.652607538946172,
+  "objective_mean_bad2_noc": 5.284857720942573,
   "pairs": [
     "Backpack",
     "Bicycle1",
@@ -39,5 +39,5 @@
     "playground_3l",
     "playground_3s"
   ],
-  "n_configs": 48
+  "n_configs": 104
 }

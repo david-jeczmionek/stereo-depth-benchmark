@@ -1,6 +1,9 @@
 """Parameter search: the selection logic and which split each search may read."""
 
+import csv
+import json
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -12,6 +15,8 @@ from stereobench.sgbm import SGBMParams
 from stereobench.sgm import SGMParams
 
 from .test_sgm import shifted_pair
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass
@@ -60,6 +65,67 @@ def test_best_is_the_lowest_score_and_descent_never_gets_worse():
     assert all(r["mean_bad2_noc"] >= score for r in s.rows)
 
 
+def test_refine_ranges_extend_past_the_first_search_optima():
+    """The optima of the first search sat on range edges; the ranges now go beyond them."""
+    sgm = se.sgm_refine_space()
+    assert max(sgm["P1"]) > 24 and max(sgm["P2"]) > 256 and min(sgm["tau"]) < 5
+    sp = se.SGBM_REFINE_SPACE
+    assert min(sp["block_size"]) < 3 and max(sp["uniqueness"]) > 15
+    assert max(sp["speckle_window"]) > 200 and max(sp["pre_filter_cap"]) > 63
+    assert se.MAX_ROUNDS > 3
+
+
+# Range ends that cannot be widened: the smallest valid values (block size 1,
+# uniqueness, speckle window and speckle range 0) and OpenCV's 8-bit clip table
+# (pre-filter cap 127). A left-right threshold of -1 switches the check off, so
+# it ranks above every positive threshold.
+HARD_ENDS = {
+    ("block_size", 1),
+    ("uniqueness", 0),
+    ("speckle_window", 0),
+    ("speckle_range", 0),
+    ("pre_filter_cap", 127),
+}
+
+
+def _rank(key, v):
+    return np.inf if key == "disp12_max_diff" and v == -1 else v
+
+
+@pytest.mark.parametrize("name", ["sgbm", "sgm", "sgm4", "mccnn"])
+def test_committed_optima_are_inside_the_refine_ranges(name):
+    """No searched parameter of a committed optimum sits on an end of its range."""
+    params = json.loads((ROOT / "results" / "params" / f"{name}.json").read_text())["params"]
+    if name == "sgbm":
+        space = se.SGBM_REFINE_SPACE
+    else:
+        space = se.sgm_refine_space(1 / 25 if name == "mccnn" else 1.0)
+    for key, values in space.items():
+        if key == "mode":
+            continue
+        ranks = [_rank(key, x) for x in values]
+        v = _rank(key, params[key])
+        assert min(ranks) <= v <= max(ranks), (name, key, v)
+        at_end = np.isclose(v, min(ranks)) or np.isclose(v, max(ranks))
+        assert not at_end or (key, params[key]) in HARD_ENDS, (name, key, params[key])
+
+
+@pytest.mark.parametrize("name", ["sgbm", "sgm", "sgm4", "mccnn_sgm"])
+def test_committed_searches_stopped_after_a_round_without_gain(name):
+    """The last coordinate-descent round found nothing better, within the round limit."""
+    with open(ROOT / "results" / f"search_{name}.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    rounds = sorted(
+        int(r["stage"][len("refine") :]) for r in rows if r["stage"].startswith("refine")
+    )
+    best = min(rows, key=lambda r: float(r["mean_bad2_noc"]))
+    assert rounds[-1] <= se.MAX_ROUNDS
+    assert best["stage"] != f"refine{rounds[-1]}"
+    params = json.loads((ROOT / "results" / "params" / f"{name.split('_')[0]}.json").read_text())
+    assert float(best["mean_bad2_noc"]) == pytest.approx(params["objective_mean_bad2_noc"])
+    assert len(rows) == params["n_configs"]
+
+
 def test_descent_skips_invalid_candidates_and_stops_without_gain():
     s = se.Search([_toy_pair()], _toy_run, Toy)
     s.stage([Toy(0, 0)], "grid")
@@ -81,7 +147,8 @@ def _tiny_pair() -> StereoPair:
 
 
 @pytest.mark.parametrize(
-    "which,split", [("sgbm", "trainval"), ("sgm", "trainval"), ("mccnn", "val")]
+    "which,split",
+    [("sgbm", "trainval"), ("sgm", "trainval"), ("sgm4", "trainval"), ("mccnn", "val")],
 )
 def test_searches_never_read_the_test_split(which, split, tmp_path, monkeypatch):
     asked = []
@@ -92,7 +159,13 @@ def test_searches_never_read_the_test_split(which, split, tmp_path, monkeypatch)
 
     monkeypatch.setattr(se, "load_split", fake_load)
     monkeypatch.setattr(se, "sgbm_configs", lambda n: [SGBMParams()])
-    monkeypatch.setattr(se, "sgm_grid", lambda scale=1.0: [SGMParams(P1=8 * scale, P2=64 * scale)])
+    grids = []
+
+    def fake_grid(scale=1.0, paths=8):
+        grids.append(paths)
+        return [SGMParams(P1=8 * scale, P2=64 * scale, paths=paths)]
+
+    monkeypatch.setattr(se, "sgm_grid", fake_grid)
     monkeypatch.setattr(se, "sgm_refine_space", lambda scale=1.0: {})
     monkeypatch.setattr(se, "SGBM_REFINE_SPACE", {})
     weights = tmp_path / "mccnn.pt"
@@ -117,6 +190,8 @@ def test_searches_never_read_the_test_split(which, split, tmp_path, monkeypatch)
     )
     assert asked == [split]
     assert (tmp_path / "res" / "params" / f"{which}.json").exists()
+    if which in ("sgm", "sgm4"):
+        assert grids == [8 if which == "sgm" else 4]  # the 4-path SGM has its own search
 
 
 def test_training_reads_train_and_val_only(tmp_path, monkeypatch):

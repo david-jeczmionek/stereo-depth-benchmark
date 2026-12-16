@@ -21,7 +21,7 @@ help:
 	@echo '  all        every step below, from download to figures (overwrites results/ and weights/)'
 	@echo '  venv       create .venv from requirements-lock.txt'
 	@echo '  data       download and prepare the datasets, write the data reports'
-	@echo '  search     parameter search for SGBM and census SGM'
+	@echo '  search     parameter search for SGBM and census SGM (8 and 4 paths)'
 	@echo '  train      train MC-CNN and TinyStereoNet, search the MC-CNN SGM parameters'
 	@echo '  eval       evaluate on the test split'
 	@echo '  train-fit  score the methods on their training scenes'
@@ -51,6 +51,7 @@ data:
 search:
 	$(PY) -m stereobench.search sgbm --data $(DATA) --results results
 	$(PY) -m stereobench.search sgm --data $(DATA) --results results
+	$(PY) -m stereobench.search sgm4 --data $(DATA) --results results
 
 # Training length is a step count, so results do not depend on the hardware's speed (CPU-only
 # training was not run and is expected to take many hours). TinyStereoNet: cosine schedule
