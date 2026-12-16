@@ -127,7 +127,7 @@ the paired statistics, the KITTI path on a synthetic archive, and that the
 tables in this README and in `docs/RESULTS.md` match
 `results/test_summary.json`. Data checks (local only) cover the split and the
 downsampled ground truth. CI runs ruff and every test except the data checks
-on `ubuntu-latest` with Python 3.11 and CPU-only PyTorch. What each test file
+on `ubuntu-latest` with Python 3.11, the locked versions and CPU-only PyTorch. What each test file
 checks: [docs/VALIDATION.md](docs/VALIDATION.md).
 
 ## Quick start

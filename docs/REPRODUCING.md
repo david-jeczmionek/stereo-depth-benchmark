@@ -9,7 +9,9 @@ macOS arm64 only: on Linux, PyTorch from PyPI also pulls CUDA packages that are
 not pinned, so for a CPU-only install run
 `make venv TORCH_INDEX=https://download.pytorch.org/whl/cpu`, or
 `.venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu`
-before the lock file. CI installs `requirements.txt` (lower bounds only).
+before the lock file. CI installs the same versions on Ubuntu: torch from the CPU
+index and everything else from `requirements.txt`, both constrained by
+`requirements-lock.txt` (`pip install -c requirements-lock.txt ...`).
 
 ## Weights
 
