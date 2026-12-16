@@ -88,11 +88,9 @@ KITTI devkit reports D1.
 For each dataset, metric and pair of methods: the mean per-pair difference, a
 95 % percentile bootstrap interval over pairs (10,000 resamples, fixed seed),
 for Middlebury also a bootstrap over the 12 scenes (MotorcycleE, PianoL and
-PlaytableP resampled with their base scene), win counts, an exact sign test,
-and the pair whose removal changes the difference most, with both means
-without it. ETH3D has only 3 test locations, too few for a scene-level
-bootstrap, so its intervals treat the 12 pairs as independent and are
-optimistic.
-
-`stereobench.metrics.disparity_to_depth` converts disparity to depth,
-`Z = f * B / (d + doffs)`; no result here uses it.
+PlaytableP resampled with their base scene), win counts, an exact sign test, a sign-flip permutation test over pairs and
+over scenes (exact up to 20 units, a seeded Monte Carlo estimate from 100,000
+patterns above that, as for the 200 KITTI pairs), and the pair whose removal
+changes the difference most, with both means without it. ETH3D has only 3 test
+locations, too few for a scene-level bootstrap, so its intervals treat the 12
+pairs as independent and are optimistic.
