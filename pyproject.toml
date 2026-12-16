@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "stereobench"
 version = "0.1.0"
 description = "Classical SGM vs small learned stereo models, scored with standard metrics on Middlebury and ETH3D (KITTI 2015 loader included)"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "David Jeczmionek" }]
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "numba>=0.60", "opencv-python-headless>=4.9", "torch>=2.3", "matplotlib>=3.8", "py7zr>=0.21"]
