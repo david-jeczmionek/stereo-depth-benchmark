@@ -129,7 +129,8 @@ def test_calib_parse_and_format():
 
 
 def test_kitti_split_runs_through_evaluate(tmp_path):
-    """`make kitti` path on a synthetic KITTI-format fixture with a known 7 px shift."""
+    """`make kitti` path (evaluate, stats, figures) on a synthetic KITTI-format fixture with a
+    known 7 px shift."""
     import json
 
     from stereobench.evaluate import evaluate
@@ -161,3 +162,12 @@ def test_kitti_split_runs_through_evaluate(tmp_path):
     assert (res / "kitti_per_image.csv").exists() and (
         res / "kitti_error_vs_disparity.csv"
     ).exists()
+    # the remaining `make kitti` steps: paired statistics and the KITTI figures
+    from stereobench import figures, stats
+
+    with pytest.warns(UserWarning, match="no rows for"):  # only two methods were run
+        stats.main(["--results", str(res), "--split", "kitti"])
+    assert (res / "kitti_paired.csv").exists()
+    figures.metric_bars(res, "kitti", tmp_path / "metrics_kitti.png")
+    figures.error_vs_disparity(res, "kitti", tmp_path / "error_vs_disparity_kitti.png")
+    assert (tmp_path / "metrics_kitti.png").stat().st_size > 0

@@ -148,7 +148,8 @@ Two stub pairs of different size with known per-column errors go through
   extraction (missing folder, missing file, truncated file) is repaired by a
   second run.
 - A run of the two classical methods (OpenCV SGBM, census SGM) through the
-  whole `kitti` evaluation on that archive.
+  `make kitti` steps on that archive: evaluation, paired statistics and the
+  two KITTI figures.
 
 ## Documentation (`tests/test_docs.py`)
 
