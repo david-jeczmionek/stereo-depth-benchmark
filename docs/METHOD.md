@@ -1,6 +1,45 @@
 # Method in detail
 
-Back to the [README](../README.md#method). Overview of ranges, filling and shared choices is there.
+Back to the [README](../README.md#method).
+
+**Disparity range and filling.** The matching-cost methods search the scene's
+disparity range (`ndisp` from the Middlebury calib files, 64 for ETH3D, 192
+for KITTI). OpenCV needs the range in steps of 16 and rounds it up, so on the
+12 Middlebury test pairs whose `ndisp` is not a multiple of 16 it searches up
+to 15 more disparities than the own SGM; on ETH3D and KITTI the ranges are
+identical. The ETH3D calib files set `ndisp` to the image width (707-942 px),
+so the range is derived from the ground truth of the ETH3D train and val pairs
+only: their largest disparity is 61.3 px (`forest_1s`, val), and 64 is the
+next multiple of 16. The ETH3D test pairs reach at most 46.0 px
+(`terrains_2s`), so none of their 2.86 million ground-truth pixels lies
+outside the range (`results/eth3d_disparity_range.json`, written by `make
+data`, i.e. `python -m stereobench.datasets --data <data dir>`). TinyStereoNet
+always uses the 192 px range it was trained with (see TinyStereoNet below),
+which covers every test ground-truth disparity (the largest is 161 px, in
+Vintage). All return a dense map: pixels that a method rejects (own SGM: its
+left-right check; OpenCV: its uniqueness test, speckle filter and left-right
+check) are filled per row with the smaller (background) neighbour, the per-row
+part of the KITTI devkit's background interpolation (a row with no valid pixel
+at all is set to 0, where the devkit would extrapolate vertically). So every
+method is scored on exactly the same pixels.
+
+**Data split.** The split is by scene: the MiddEval3 variants of one scene
+(Motorcycle and MotorcycleE, Piano and PianoL, Playtable and PlaytableP) and
+all views of one ETH3D location (for example `delivery_area_1l` ... `_3s`)
+stay in one part. Ten of the twelve MiddEval3 training scenes are themselves
+Middlebury 2014 scenes (all but ArtL and Teddy), so only the 13 other 2014
+scenes with public ground truth are downloaded (`-perfect` versions) and used
+for training and validation; no scene appears in both, under any variant name
+(checked in `tests/test_prepare.py`). This keeps every MiddEval3 training pair
+available as a test pair. The training scenes are perfectly rectified, while
+12 of the 15 MiddEval3 test pairs (all but ArtL, Teddy and PlaytableP) have
+imperfect rectification (see
+[RESULTS.md](RESULTS.md#rectification-and-search-ranges)). The 2014 scenes
+only exist at full resolution; `stereobench/prepare.py` downsamples them by 4
+(area-averaged images, block median of the ground truth, occlusion mask from a
+left-right check of the two full-resolution ground-truth maps). A data test
+checks that this ground truth is not shifted: warping the right image with it
+fits better than with the ground truth moved by +-1 px on 9 of 10 scenes.
 
 **OpenCV StereoSGBM** (`stereobench/sgbm.py`). OpenCV 5.1 `StereoSGBM`
 (Birchfield-Tomasi pixel cost after an x-derivative prefilter, summed over a
