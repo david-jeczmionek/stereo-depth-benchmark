@@ -166,6 +166,15 @@ Two stub pairs of different size with known per-column errors go through
 - Every cell of the README headline table and of the two tables in
   `docs/RESULTS.md` equals `results/test_summary.json` rounded as printed, and
   the bold cell is the lowest of its column.
+- A headline column is bold exactly when its lowest row is ahead of every
+  other row with a paired interval that excludes zero.
+- The vertical-shift table in `docs/RESULTS.md` is the one
+  `stereobench.vshift` renders from `results/vshift_summary.csv`.
+- The numbers in the README's "What the numbers say" and limitations and in
+  the `docs/RESULTS.md` discussion are recomputed from `results/` (summaries,
+  paired statistics, per-image metrics, error-by-disparity bins, searches,
+  vertical-shift summary), together with the claims that rest on them: which
+  intervals include zero, which method is lowest, "lower on all pairs".
 
 ## Data checks (`tests/test_data.py`, local only)
 

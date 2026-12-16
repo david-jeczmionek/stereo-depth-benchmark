@@ -147,7 +147,7 @@ method has the lower error; both come from `results/test_paired.csv` (`python
   ETH3D, with small disparities, it is closer: its EPE all (1.44 px) is within
   the noise of the SGM methods, and its D1 all (8.3 %) within that of census
   SGM and MC-CNN + SGM, though above OpenCV's 4.9 % (interval +0.2 to +6.9
-  points). Its maps are imprecise, with 33.1 % of non-occluded pixels off by
+  points). Its maps are imprecise, with 33.0 % of non-occluded pixels off by
   more than 1 px against 11.6-15.8 % for OpenCV, census SGM and MC-CNN + SGM
   (each lower on all 12 pairs). The learned *matching cost* pays off on
   Middlebury (not on ETH3D); the learned full pipeline does not, and synthetic
