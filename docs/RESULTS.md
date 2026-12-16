@@ -7,6 +7,13 @@ off: sub-pixel fit, 3 x 3 median, left-right check and background filling still
 run, so the WTA-to-SGM gap measures aggregation alone. "OpenCV SGBM" is the
 tuned setting.
 
+The ms / MP column is the median wall-clock time per megapixel from one run
+(`runtime_ms_per_mpix_median` in `results/test_summary.json`) on a shared Apple
+M3 Pro under a 3-thread cap: OpenCV's MODE_HH runs on one thread, the numba SGM
+on three, and the MC-CNN features and TinyStereoNet on the GPU. It was not
+repeated under controlled load and changes with the machine and its load, so
+it is a rough indication and not a speed ranking.
+
 Middlebury MiddEval3-Q (15 pairs):
 
 | method | bad-2.0 noc | bad-2.0 all | D1 noc | D1 all | bad-1.0 noc | EPE noc | EPE all | ms / MP |

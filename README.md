@@ -17,20 +17,19 @@ SGM-based methods cannot be told apart with 12 test pairs from 3 locations.
 The tiny end-to-end network is far behind on Middlebury and does not fit its
 own training scenes either.
 
-| method (test split) | Middlebury bad-2.0 noc | Middlebury D1 all | ETH3D bad-2.0 noc | ETH3D D1 all | EPE all, Middlebury / ETH3D (px) | runtime (ms / MP) |
-|---|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (tuned) | 13.49 | 16.27 | 8.09 | 6.08 | 3.08 / 1.99 | 331 |
-| Census SGM (8 paths) | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 | 1691 |
-| MC-CNN + SGM | **9.49** | 15.08 | 9.46 | 8.70 | 3.70 / 1.54 | 2467 |
-| TinyStereoNet (end-to-end) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 | 248 |
+| method (test split) | Middlebury bad-2.0 noc | Middlebury D1 all | ETH3D bad-2.0 noc | ETH3D D1 all | EPE all, Middlebury / ETH3D (px) |
+|---|---:|---:|---:|---:|---:|
+| OpenCV SGBM (tuned) | 13.49 | 16.27 | 8.09 | 6.08 | 3.08 / 1.99 |
+| Census SGM (8 paths) | 11.19 | 16.68 | 8.87 | 7.90 | 3.86 / 1.54 |
+| MC-CNN + SGM | **9.49** | 15.08 | 9.46 | 8.70 | 3.70 / 1.54 |
+| TinyStereoNet (end-to-end) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 |
 
 Percentages of pixels, image-averaged; Middlebury errors are in
 quarter-resolution pixels. **Bold** marks the only column whose lowest mean is
 ahead of every other row with a paired 95 % bootstrap interval that excludes
 zero (`results/test_paired.csv`); in the other columns the best mean is not
-resolved by this test set. Runtime is the median over the 27 test pairs under
-a 3-thread cap (MC-CNN features and TinyStereoNet on the Apple M3 Pro GPU).
-Raw numbers: `results/test_summary.json`, `results/test_per_image.csv`. KITTI
+resolved by this test set. Speed is not compared (see Limitations). Raw
+numbers: `results/test_summary.json`, `results/test_per_image.csv`. KITTI
 2015 is supported (`make kitti`) but was not run, because its download needs a
 registration.
 
@@ -155,13 +154,6 @@ pairs where a method has the lower error; both come from
   learned *matching cost* pays off on Middlebury (not on ETH3D); the learned
   full pipeline does not, and synthetic pre-training (Scene Flow, Mayer et
   al. 2016), the usual remedy, was not part of this study.
-- **Speed.** OpenCV is about 5x faster than own SGM (0.33 vs 1.69 s per
-  megapixel, median over the 27 test pairs). Both ran under the same
-  3-thread cap, but OpenCV's 8-path MODE_HH (the tuned setting) has no
-  multi-threaded code path, so it ran on
-  one core while the numba SGM used all three; per core the gap is larger.
-  That is expected from hand-written SIMD C++ against plain numba. MC-CNN + SGM
-  takes 2.47 s/MP at the median.
 
 Full metric tables for all eight methods on both datasets: [docs/RESULTS.md](docs/RESULTS.md).
 
@@ -262,10 +254,9 @@ make eval train-fit vshift stats figures   # every table and figure, no training
 `make all` repeats everything from the raw download, including the parameter
 searches and both trainings (about 2 h on the Apple M3 Pro). Data goes to
 `~/data/stereo-depth-benchmark` (change with `DATA=/path`; `make test` passes it on
-as `STEREO_DATA`). Reruns overwrite `results/` and `docs/images/`: accuracy columns
-reproduce exactly on the same machine type, but the runtime columns change with the
-machine and its load (a rerun gave 1342 instead of 1691 ms/MP for census SGM on
-Middlebury). `git checkout results` restores the committed files.
+as `STEREO_DATA`). Reruns overwrite `results/` and `docs/images/`: the accuracy numbers
+reproduce exactly on the same machine type, the runtimes change with the machine
+and its load. `git checkout results docs/images` restores the committed files.
 
 ### Reproducing the results
 
@@ -360,13 +351,10 @@ requirements.txt / requirements-lock.txt   lower bounds / exact versions of the 
   instead of its own search.
 - **One seed.** Each network was trained once (seed 0); the spread between
   seeds was not measured and comes on top of the test-set noise above.
-- **Runtimes are indicative.** They come from a shared machine with other
-  jobs running, a 3-thread cap for every library (OpenCV's MODE_HH uses only
-  one of them), and the MC-CNN features and cost volume and all of
-  TinyStereoNet on the Apple GPU. OpenCV is hand-optimised SIMD C++; the own
-  SGM is plain numba, so the speed gap says little about the algorithms. The
-  runtimes were not repeated under controlled load, so differences of a few
-  tens of per cent between methods should not be read as a ranking.
+- **Speed is not compared.** `results/test_summary.json` records the median
+  ms per megapixel of one run on a shared Apple M3 Pro under a 3-thread cap,
+  with OpenCV's MODE_HH on a single thread and the networks on the GPU. It was
+  not repeated under controlled load, so it is no basis for a speed ranking.
 - **Hole filling shapes the "all" numbers.** All SGM-based methods are filled
   the same way (TinyStereoNet's output is dense without it), but they reject
   different pixels (OpenCV also through its uniqueness test and speckle
