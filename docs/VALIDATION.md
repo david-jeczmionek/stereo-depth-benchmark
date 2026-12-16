@@ -30,6 +30,9 @@ Two stub pairs of different size with known per-column errors go through
 - Missing weight files stop the run before any result file is opened.
   `--allow-missing` skips the learned methods with a warning. Unknown method
   keys stop the run.
+- A missing search result (`results/params/*.json`) needed by a wanted method
+  stops the run, also with `--allow-missing`; only the files the wanted
+  methods need are read.
 - With weight files present all eight methods are built, and the learned ones
   return what the stored network returns (left and right not swapped).
 

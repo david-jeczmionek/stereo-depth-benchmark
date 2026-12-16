@@ -34,14 +34,31 @@ class Method:
         return self.fn(pair)
 
 
-def _params(results: Path, name: str) -> dict | None:
-    p = results / "params" / f"{name}.json"
-    return json.loads(p.read_text())["params"] if p.exists() else None
-
-
 CLASSICAL_KEYS = ["sgbm_default", "sgbm", "census_wta", "census_sgm4", "census_sgm"]
 WEIGHT_FILE = {"mccnn_wta": "mccnn.pt", "mccnn_sgm": "mccnn.pt", "tinynet": "tinynet.pt"}
 ALL_KEYS = CLASSICAL_KEYS + list(WEIGHT_FILE)
+# search result each method needs: results/params/<name>.json
+PARAM_FILE = {
+    "sgbm": "sgbm",
+    "census_wta": "sgm",
+    "census_sgm4": "sgm",
+    "census_sgm": "sgm",
+    "mccnn_wta": "mccnn",
+    "mccnn_sgm": "mccnn",
+}
+
+
+def _load_params(results: Path, wanted: list[str]) -> dict[str, dict]:
+    """The searched parameters the wanted methods need; stops if a file is missing."""
+    names = sorted({PARAM_FILE[k] for k in wanted if k in PARAM_FILE})
+    files = {n: results / "params" / f"{n}.json" for n in names}
+    missing = sorted(str(f) for f in files.values() if not f.exists())
+    if missing:
+        raise SystemExit(
+            f"search result(s) missing: {missing}. Run `make search` (and `make train` for "
+            "mccnn.json), or restore the committed results/params/ folder."
+        )
+    return {n: json.loads(f.read_text())["params"] for n, f in files.items()}
 
 
 def build_methods(
@@ -53,8 +70,8 @@ def build_methods(
     Stops with a clear message when a wanted learned method has no weight
     file, so that an evaluation can never silently write results for fewer
     methods than asked for. ``allow_missing`` turns that into a warning and
-    skips those methods. Missing search results fall back to defaults so the
-    code still runs, but ``make all`` always runs the search first.
+    skips those methods. A missing search result in ``results/params/`` always
+    stops the run: no method is silently scored with default parameters.
     """
     wanted = list(only) if only else ALL_KEYS
     unknown = [k for k in wanted if k not in ALL_KEYS]
@@ -78,50 +95,57 @@ def build_methods(
     if not wanted:
         raise SystemExit("no method left to evaluate")
 
-    sgbm_p = SGBMParams(**(_params(results, "sgbm") or {}))
-    sgm_p = SGMParams(**(_params(results, "sgm") or {}))
-    sgm4_p = SGMParams(**{**sgm_p.to_dict(), "paths": 4})
-    census_wta_p = SGMParams(**{**sgm_p.to_dict(), "paths": 0})
+    params = _load_params(results, wanted)
 
     methods = [
         Method(
             "sgbm_default",
             "OpenCV SGBM (untuned)",
             lambda p: opencv_sgbm(p.left, p.right, p.ndisp, SGBMParams())[0],
-        ),
-        Method(
-            "sgbm",
-            "OpenCV SGBM",
-            lambda p: opencv_sgbm(p.left, p.right, p.ndisp, sgbm_p)[0],
-            info=sgbm_p.to_dict(),
-        ),
-        Method(
-            "census_wta",
-            "Census WTA",
-            lambda p: (
-                sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, census_wta_p).disp
-            ),
-        ),
-        Method(
-            "census_sgm4",
-            "Census SGM (4 paths)",
-            lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm4_p).disp,
-            info=sgm4_p.to_dict(),
-        ),
-        Method(
-            "census_sgm",
-            "Census SGM (8 paths)",
-            lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm_p).disp,
-            info=sgm_p.to_dict(),
-        ),
+        )
     ]
+    if "sgbm" in params:
+        sgbm_p = SGBMParams(**params["sgbm"])
+        methods.append(
+            Method(
+                "sgbm",
+                "OpenCV SGBM",
+                lambda p: opencv_sgbm(p.left, p.right, p.ndisp, sgbm_p)[0],
+                info=sgbm_p.to_dict(),
+            )
+        )
+    if "sgm" in params:
+        sgm_p = SGMParams(**params["sgm"])
+        sgm4_p = SGMParams(**{**sgm_p.to_dict(), "paths": 4})
+        census_wta_p = SGMParams(**{**sgm_p.to_dict(), "paths": 0})
+        methods += [
+            Method(
+                "census_wta",
+                "Census WTA",
+                lambda p: (
+                    sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, census_wta_p).disp
+                ),
+            ),
+            Method(
+                "census_sgm4",
+                "Census SGM (4 paths)",
+                lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm4_p).disp,
+                info=sgm4_p.to_dict(),
+            ),
+            Method(
+                "census_sgm",
+                "Census SGM (8 paths)",
+                lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm_p).disp,
+                info=sgm_p.to_dict(),
+            ),
+        ]
 
     mccnn_w = weights_dir / "mccnn.pt"
     if {"mccnn_wta", "mccnn_sgm"} & set(wanted):
         from .mccnn import load_model, mccnn_cost
 
         model, device = load_model(mccnn_w)
-        mc_p = SGMParams(**(_params(results, "mccnn") or {"P1": 0.3, "P2": 4.0}))
+        mc_p = SGMParams(**params["mccnn"])
         mc_wta_p = SGMParams(**{**mc_p.to_dict(), "paths": 0})
         methods += [
             Method(

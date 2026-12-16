@@ -1,4 +1,5 @@
-"""The evaluation loop on stub data with hand-computed scores, timing and the weight-file checks."""
+"""The evaluation loop on stub data with hand-computed scores, timing, and the weight- and
+parameter-file checks."""
 
 import csv
 import json
@@ -10,6 +11,8 @@ import torch
 from stereobench import evaluate as ev
 from stereobench.datasets import StereoPair
 from stereobench.methods import ALL_KEYS, CLASSICAL_KEYS, Method, build_methods
+from stereobench.sgbm import SGBMParams
+from stereobench.sgm import SGMParams
 
 GT_START = 8  # no ground truth left of this column
 
@@ -198,8 +201,40 @@ def test_missing_weights_stop_before_anything_is_written(tmp_path):
     assert keep.read_text() == "committed results\n"
 
 
+def write_params(results, mccnn=None):
+    """Search-result files with the default parameters, as ``stereobench.search`` writes them."""
+    (results / "params").mkdir(parents=True, exist_ok=True)
+    files = {
+        "sgbm": SGBMParams().to_dict(),
+        "sgm": SGMParams().to_dict(),
+        "mccnn": mccnn or SGMParams().to_dict(),
+    }
+    for name, params in files.items():
+        (results / "params" / f"{name}.json").write_text(json.dumps({"params": params}))
+
+
+def test_missing_search_results_stop_the_run(tmp_path):
+    none = tmp_path / "no_weights"
+    with pytest.raises(SystemExit, match=r"sgbm\.json"):
+        build_methods(tmp_path, none, ["sgbm"])
+    # only the files the wanted methods need are read
+    assert [m.key for m in build_methods(tmp_path, none, ["sgbm_default"])] == ["sgbm_default"]
+    write_params(tmp_path)
+    (tmp_path / "params" / "sgm.json").unlink()
+    assert [m.key for m in build_methods(tmp_path, none, ["sgbm"])] == ["sgbm"]
+    with pytest.raises(SystemExit, match=r"sgm\.json"):
+        build_methods(tmp_path, none, ["sgbm", "census_wta"])
+    with pytest.raises(SystemExit, match=r"sgm\.json"):
+        build_methods(tmp_path, none, allow_missing=True)  # skips weights, never parameters
+    write_params(tmp_path)
+    got = {m.key: m for m in build_methods(tmp_path, none, ["sgbm", "census_sgm"])}
+    assert got["sgbm"].info == SGBMParams().to_dict()
+    assert got["census_sgm"].info == SGMParams().to_dict()
+
+
 def test_build_methods_weight_and_key_checks(tmp_path, capsys):
     none = tmp_path / "no_weights"
+    write_params(tmp_path)
     with pytest.raises(SystemExit, match="mccnn.pt"):
         build_methods(tmp_path, none)
     with pytest.raises(SystemExit, match="unknown method"):
@@ -233,6 +268,7 @@ def test_learned_methods_run_the_saved_networks(tmp_path):
     torch.save(
         {"arch": {"c": 32, "cv": 16}, "state_dict": tiny.state_dict()}, tmp_path / "tinynet.pt"
     )
+    write_params(tmp_path, mccnn={"P1": 0.3, "P2": 4.0})
     methods = {m.key: m for m in build_methods(tmp_path, tmp_path)}
     assert list(methods) == ALL_KEYS
     left, right = shifted_pair(h=40, w=96, d=5)

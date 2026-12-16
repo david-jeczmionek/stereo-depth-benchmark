@@ -14,7 +14,9 @@ before the lock file. CI installs `requirements.txt` (lower bounds only).
 ## Weights
 
 `make eval` stops with an error if a weight file is missing; `--allow-missing`
-on `python -m stereobench.evaluate` scores the classical methods only.
+on `python -m stereobench.evaluate` scores the classical methods only. It also
+stops if a searched parameter file in `results/params/` is missing; there is no
+fallback to default parameters.
 
 ## Training
 

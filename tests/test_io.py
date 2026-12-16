@@ -134,6 +134,7 @@ def test_kitti_split_runs_through_evaluate(tmp_path):
 
     from stereobench.evaluate import evaluate
 
+    from .test_evaluate import write_params
     from .test_sgm import textured
 
     root = tmp_path / "kitti2015"
@@ -152,6 +153,7 @@ def test_kitti_split_runs_through_evaluate(tmp_path):
                 z.writestr(f"training/{folder}/{name}", cv2.imencode(".png", gt)[1].tobytes())
     assert extract_kitti(tmp_path)
     res = tmp_path / "results"
+    write_params(res)
     evaluate(tmp_path, "kitti", res, tmp_path / "no_weights", None, ["sgbm", "census_sgm"])
     s = json.loads((res / "kitti_summary.json").read_text())
     r = s["results"]["kitti2015"]["census_sgm"]["noc"]
