@@ -44,8 +44,8 @@ at the left border of the SGM maps is mostly occluded ground truth.*
 ![disparity maps and error maps, ETH3D](docs/images/examples_eth3d.png)
 
 *Two ETH3D test pairs, same layout: `electro_3l` (left image almost black),
-where OpenCV is far better than census SGM and MC-CNN + SGM, and
-`terrains_2l`.*
+where OpenCV is far better than census SGM and MC-CNN + SGM, and `electro_3s`,
+where it is the worst of the three.*
 
 ![metrics per method](docs/images/metrics_test.png)
 
@@ -138,7 +138,7 @@ pairs where a method has the lower error; both come from
   for 2,682 steps of a cosine schedule planned over 3,000 (the learning rate
   was at 3 % of its peak at the end), and its validation bad-2.0 was lowest
   at the last step (27.7 %, the kept checkpoint). On the test split it has
-  44.9 % bad-2.0 on Middlebury (9.5-13.6 % for the SGM-based methods) and is
+  44.9 % bad-2.0 on Middlebury (9.5-13.5 % for the SGM-based methods) and is
   wrong on 73-100 % of the pixels in every 10 px bin above 80 px. It does not fit
   its own training scenes either: 33.6 % bad-2.0 on the 10 Middlebury
   training pairs (EPE 2.9 px), against 8.1 % for census SGM and 6.4 % for
