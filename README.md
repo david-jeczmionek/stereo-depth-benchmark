@@ -22,10 +22,13 @@ far behind on Middlebury and does not fit its own training scenes either.
 | OpenCV SGBM (tuned) | 14.46 | 16.92 | 7.17 | 4.89 | 3.22 / 1.36 |
 | Census SGM (8 paths) | 12.67 | 18.00 | 5.46 | 5.99 | 4.26 / 1.42 |
 | MC-CNN + SGM | **9.49** | 15.08 | 9.46 | 8.70 | 3.70 / 1.54 |
-| TinyStereoNet (end-to-end) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 |
+| TinyStereoNet (end-to-end, undertrained: 2,682 of 3,000 steps) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 |
 
 Percent of pixels, image-averaged; Middlebury errors are in quarter-resolution
-pixels. **Bold** marks the only column whose lowest mean is ahead of every
+pixels. TinyStereoNet's training stopped at 2,682 of the 3,000 steps of its
+schedule (the time limit of the run that produced the committed weights), and
+it underfits its own training scenes, so its row is a lower bound for this
+architecture, not a finished result. **Bold** marks the only column whose lowest mean is ahead of every
 other row with a paired 95 % bootstrap interval that excludes zero
 (`results/test_paired.csv`). Raw numbers: `results/test_summary.json` and
 `results/test_per_image.csv`; all eight methods and more metrics:

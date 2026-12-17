@@ -3,6 +3,7 @@ results, rounded as printed."""
 
 import csv
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,15 @@ ROOT = Path(__file__).resolve().parents[1]
 SUMMARY = json.loads((ROOT / "results" / "test_summary.json").read_text())
 LABEL_TO_KEY = {v["label"]: k for k, v in SUMMARY["methods"].items()}
 RESULTS = SUMMARY["results"]
+# TinyStereoNet's training length: steps run (results) and steps planned (the make train line)
+TINY_RUN = json.loads((ROOT / "results" / "tinynet_train.json").read_text())["iters_run"]
+TINY_PLANNED = int(
+    re.search(r"stereobench\.tinynet .*--iters (\d+)", (ROOT / "Makefile").read_text()).group(1)
+)
+HEADLINE_LABELS = {
+    "OpenCV SGBM (tuned)": "sgbm",
+    f"TinyStereoNet (end-to-end, undertrained: {TINY_RUN:,} of {TINY_PLANNED:,} steps)": "tinynet",
+}
 
 
 def _table(text: str, header: str) -> list[list[str]]:
@@ -28,9 +38,9 @@ def _num(ds: str, key: str, region: str, metric: str) -> str:
 def test_readme_headline_table():
     rows = _table((ROOT / "README.md").read_text(), "| method (test split) |")
     assert len(rows) == 4
-    keys = {"OpenCV SGBM (tuned)": "sgbm"}
     for label, *cells in rows:
-        k = keys.get(label, LABEL_TO_KEY.get(label))
+        k = HEADLINE_LABELS.get(label, LABEL_TO_KEY.get(label))
+        assert k is not None, label
         expected = [
             _num("middeval3", k, "noc", "bad2"),
             _num("middeval3", k, "all", "d1"),
@@ -172,7 +182,7 @@ def test_bold_marks_the_resolved_columns():
     """A headline column is bold iff its lowest row beats every other row with an interval
     that excludes zero."""
     rows = _table((ROOT / "README.md").read_text(), "| method (test split) |")
-    keys = [LABEL_TO_KEY.get(r[0], "sgbm") for r in rows]
+    keys = [HEADLINE_LABELS.get(r[0], LABEL_TO_KEY.get(r[0])) for r in rows]
     for j, (ds, region, metric) in enumerate(
         [(MB, "noc", "bad2"), (MB, "all", "d1"), (ETH, "noc", "bad2"), (ETH, "all", "d1")], 1
     ):
@@ -532,3 +542,14 @@ def test_results_md_prose_numbers():
         f"MC-CNN + SGM kept its optimum (P1 = {mc['P1']:g}, P2 = {mc['P2']:g}, tau = {mc['tau']:g}, "
         f"q = {mc['q']})",
     )
+
+
+def test_readme_tinynet_training_length():
+    assert TINY_RUN < TINY_PLANNED
+    assert f"--max-steps {TINY_RUN}" in (ROOT / "Makefile").read_text()
+    _check(
+        README,
+        f"TinyStereoNet's training stopped at {TINY_RUN:,} of the {TINY_PLANNED:,} steps of its "
+        "schedule",
+    )
+    _check(README, f"It ran {TINY_RUN:,} steps of a {TINY_PLANNED:,}-step cosine schedule")
