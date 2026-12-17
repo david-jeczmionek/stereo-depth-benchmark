@@ -294,6 +294,23 @@ for disparity, optical flow, and scene flow estimation*, CVPR 2016.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). No dataset is stored in this repository, but the
-example figures in `docs/images` show images and ground truth from Middlebury and
-ETH3D; those parts keep the dataset licences above (ETH3D: CC BY-NC-SA 4.0).
+The code is under the MIT licence ([LICENSE](LICENSE)). That licence covers the
+code; it does not set the terms of the datasets or of files derived from them.
+
+No dataset is stored in this repository, but two kinds of files come from
+dataset content:
+
+- **Figures.** The example figures in `docs/images` show images and ground
+  truth from Middlebury and ETH3D.
+- **Weights.** `weights/mccnn.pt` and `weights/tinynet.pt` were trained on the
+  train scenes and selected on the val scenes of the split above: Middlebury
+  2014 images and ground truth (for MC-CNN also the `im1E` / `im1L` variants)
+  and the ETH3D two-view pairs of `delivery_area`, `playground`, `facade` and
+  `forest`. They are derived from that data.
+
+The ETH3D website states that its data is licensed under CC BY-NC-SA 4.0
+(Creative Commons Attribution-NonCommercial-ShareAlike). The Middlebury stereo
+pages grant permission to use and publish their images and disparity maps and
+ask for a citation of the papers listed above. How those terms apply to the
+weights and figures is not assessed here; read them before reusing either,
+especially for commercial use.

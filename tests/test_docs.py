@@ -558,3 +558,14 @@ def test_readme_tinynet_training_length():
         "schedule",
     )
     _check(README, f"It ran {TINY_RUN:,} steps of a {TINY_PLANNED:,}-step cosine schedule")
+
+
+def test_licence_section_names_every_weights_file_and_the_dataset_terms():
+    text = (ROOT / "README.md").read_text()
+    section = " ".join(text[text.index("## Licence") :].split())
+    weights = sorted(p.name for p in (ROOT / "weights").glob("*.pt"))
+    assert weights
+    for name in weights:
+        assert f"`weights/{name}`" in section, name
+    for phrase in ("MIT licence", "CC BY-NC-SA 4.0", "derived from that data", "not assessed here"):
+        assert phrase in section, phrase
