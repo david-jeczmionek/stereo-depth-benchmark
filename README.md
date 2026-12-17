@@ -28,9 +28,10 @@ Percent of pixels, image-averaged; Middlebury errors are in quarter-resolution
 pixels. TinyStereoNet's training stopped at 2,682 of the 3,000 steps of its
 schedule (the time limit of the run that produced the committed weights), and
 it underfits its own training scenes, so its row is a lower bound for this
-architecture, not a finished result. **Bold** marks the only column whose lowest mean is ahead of every
-other row with a paired 95 % bootstrap interval that excludes zero
-(`results/test_paired.csv`). Raw numbers: `results/test_summary.json` and
+architecture, not a finished result. A **bold** value is the lowest in its column and clearly ahead: against every
+other method in the table, the paired 95 % bootstrap interval of the
+difference excludes zero (`results/test_paired.csv`). Only the Middlebury
+bad-2.0 column has one. Raw numbers: `results/test_summary.json` and
 `results/test_per_image.csv`; all eight methods and more metrics:
 [docs/RESULTS.md](docs/RESULTS.md). Speed is not compared (see Limitations).
 KITTI 2015 is supported (`make kitti`) but was not run, because its download

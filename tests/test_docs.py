@@ -190,6 +190,11 @@ def test_bold_marks_the_resolved_columns():
         resolved = all(_contrast(ds, best, k, metric, region)[1] < 0 for k in keys if k != best)
         bold = [k for k, r in zip(keys, rows, strict=True) if r[j].startswith("**")]
         assert bold == ([best] if resolved else []), (ds, region, metric)
+        assert resolved == (j == 1)  # "Only the Middlebury bad-2.0 column has one."
+    for ds in (MB, ETH):  # the EPE column has no bold value either
+        best = min(keys, key=lambda k: _m(ds, k, "all", "epe"))
+        assert not all(_contrast(ds, best, k, "epe", "all")[1] < 0 for k in keys if k != best)
+    _check(README, "Only the Middlebury bad-2.0 column has one.")
 
 
 def test_readme_prose_numbers():
