@@ -37,7 +37,7 @@ from .datasets import StereoPair, load_split
 from .metrics import disparity_errors
 from .runtime import set_threads
 from .sgbm import SGBMParams, opencv_sgbm
-from .sgm import SGMParams, census_cost, sgm_from_cost
+from .sgm import SGMParams, census_sgm, sgm_from_cost
 
 
 def sgbm_configs(n: int, seed: int = 0) -> list[SGBMParams]:
@@ -208,11 +208,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.which in ("sgm", "sgm4"):
         pairs = load_split(args.data, "trainval")
         # The census cost is cheap (~5 % of SGM time), so it is recomputed per configuration.
-        search = Search(
-            pairs,
-            lambda p, c: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, c).disp,
-            SGMParams,
-        )
+        search = Search(pairs, lambda p, c: census_sgm(p.left, p.right, p.ndisp, c).disp, SGMParams)
         search.stage(sgm_grid(paths=8 if args.which == "sgm" else 4), "grid")
         search.coordinate_descent(sgm_refine_space(), lambda c: c.P1 < c.P2)
     else:
@@ -220,11 +216,16 @@ def main(argv: list[str] | None = None) -> None:
 
         model, device = load_model(args.weights)
         pairs = load_split(args.data, "val")
-        costs = {p.name: mccnn_cost(model, p.left, p.right, p.ndisp, device) for p in pairs}
+        # Padded on the left by ndisp, as in the evaluation (mccnn_sgm).
+        costs = {
+            p.name: mccnn_cost(model, p.left, p.right, p.ndisp, device, pad=p.ndisp) for p in pairs
+        }
         # Learned cost is 1 - cosine similarity in [0, 2]: a correct-vs-wrong gap of
         # ~1 instead of ~25 census bits, hence the 1/25 scale on the same grid.
         scale = 1 / 25
-        search = Search(pairs, lambda p, c: sgm_from_cost(costs[p.name], p.left, c).disp, SGMParams)
+        search = Search(
+            pairs, lambda p, c: sgm_from_cost(costs[p.name], p.left, c, pad=p.ndisp).disp, SGMParams
+        )
         search.stage(sgm_grid(scale), "grid")
         search.coordinate_descent(sgm_refine_space(scale), lambda c: c.P1 < c.P2)
 

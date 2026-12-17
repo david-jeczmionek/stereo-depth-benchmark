@@ -17,7 +17,7 @@ import numpy as np
 
 from .datasets import StereoPair
 from .sgbm import SGBMParams, opencv_sgbm
-from .sgm import SGMParams, census_cost, sgm_from_cost
+from .sgm import SGMParams, census_sgm
 
 
 @dataclass
@@ -121,9 +121,7 @@ def build_methods(
             Method(
                 "census_wta",
                 "Census WTA",
-                lambda p: (
-                    sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, census_wta_p).disp
-                ),
+                lambda p: census_sgm(p.left, p.right, p.ndisp, census_wta_p).disp,
             )
         )
     if "sgm4" in params:
@@ -132,7 +130,7 @@ def build_methods(
             Method(
                 "census_sgm4",
                 "Census SGM (4 paths)",
-                lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm4_p).disp,
+                lambda p: census_sgm(p.left, p.right, p.ndisp, sgm4_p).disp,
                 info=sgm4_p.to_dict(),
             )
         )
@@ -141,14 +139,14 @@ def build_methods(
             Method(
                 "census_sgm",
                 "Census SGM (8 paths)",
-                lambda p: sgm_from_cost(census_cost(p.left, p.right, p.ndisp), p.left, sgm_p).disp,
+                lambda p: census_sgm(p.left, p.right, p.ndisp, sgm_p).disp,
                 info=sgm_p.to_dict(),
             )
         )
 
     mccnn_w = weights_dir / "mccnn.pt"
     if {"mccnn_wta", "mccnn_sgm"} & set(wanted):
-        from .mccnn import load_model, mccnn_cost
+        from .mccnn import load_model, mccnn_sgm
 
         model, device = load_model(mccnn_w)
         mc_p = SGMParams(**params["mccnn"])
@@ -157,21 +155,13 @@ def build_methods(
             Method(
                 "mccnn_wta",
                 "MC-CNN WTA",
-                lambda p: (
-                    sgm_from_cost(
-                        mccnn_cost(model, p.left, p.right, p.ndisp, device), p.left, mc_wta_p
-                    ).disp
-                ),
+                lambda p: mccnn_sgm(model, p.left, p.right, p.ndisp, device, mc_wta_p).disp,
                 device=device,
             ),
             Method(
                 "mccnn_sgm",
                 "MC-CNN + SGM",
-                lambda p: (
-                    sgm_from_cost(
-                        mccnn_cost(model, p.left, p.right, p.ndisp, device), p.left, mc_p
-                    ).disp
-                ),
+                lambda p: mccnn_sgm(model, p.left, p.right, p.ndisp, device, mc_p).disp,
                 device=device,
                 info=mc_p.to_dict(),
             ),

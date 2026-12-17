@@ -17,6 +17,14 @@ Pipeline (Hirschmueller 2008, with the census cost of Zabih & Woodfill 1994):
 With ``paths=0`` (the "WTA" rows of the results) only the aggregation is
 skipped: steps 3-6 still run.
 
+Left border: a pixel whose true match lies left of the right image has no
+correct candidate. As for OpenCV SGBM (``stereobench/sgbm.py``), both images
+are padded on the left with ``pad`` copies of their first column (the
+evaluation and the searches use ``pad = ndisp``): the cost volume covers the
+padded columns, steps 2-5 run on the padded width, and the result is cropped
+before step 6. Without the padding such pixels could only take a disparity of
+at most ``x`` and often passed the left-right check with it.
+
 Disparity convention everywhere: left image is the reference and pixel
 ``(y, x)`` matches ``(y, x - d)`` in the right image, ``d >= 0``.
 Cost volumes are float32 arrays of shape (H, W, D), D contiguous.
@@ -94,14 +102,21 @@ def census_cost_volume(
     return C
 
 
+def pad_left(img: np.ndarray, n: int) -> np.ndarray:
+    """``img`` with ``n`` copies of its first column added on the left (replicated border)."""
+    if n <= 0:
+        return img
+    return np.ascontiguousarray(np.concatenate([np.repeat(img[:, :1], n, axis=1), img], axis=1))
+
+
 def census_cost(
-    left: np.ndarray, right: np.ndarray, ndisp: int, wh: int = 7, ww: int = 9
+    left: np.ndarray, right: np.ndarray, ndisp: int, wh: int = 7, ww: int = 9, pad: int = 0
 ) -> np.ndarray:
-    """Census cost volume (H, W, ndisp) for float grayscale images."""
+    """Census cost volume (H, W + pad, ndisp) of both images padded on the left by ``pad``."""
     if wh * ww - 1 > 64:
         raise ValueError("census window must have at most 65 pixels")
-    cl = census_transform(np.ascontiguousarray(left, np.float32), wh, ww)
-    cr = census_transform(np.ascontiguousarray(right, np.float32), wh, ww)
+    cl = census_transform(np.ascontiguousarray(pad_left(left, pad), np.float32), wh, ww)
+    cr = census_transform(np.ascontiguousarray(pad_left(right, pad), np.float32), wh, ww)
     return census_cost_volume(cl, cr, int(ndisp), float(wh * ww - 1))
 
 
@@ -354,8 +369,17 @@ class SGMOutput:
     valid: np.ndarray  # pixels that passed the LR check
 
 
-def sgm_from_cost(C: np.ndarray, guide: np.ndarray, p: SGMParams) -> SGMOutput:
-    """Run aggregation + selection + post-processing on a given cost volume."""
+def sgm_from_cost(C: np.ndarray, guide: np.ndarray, p: SGMParams, pad: int = 0) -> SGMOutput:
+    """Run aggregation + selection + post-processing on a given cost volume.
+
+    With ``pad`` > 0, ``C`` covers the image padded on the left by ``pad``
+    columns (see :func:`census_cost`); ``guide`` is the unpadded left image.
+    Everything up to the left-right check runs on the padded width, and the
+    maps are cropped back before the hole filling.
+    """
+    guide = pad_left(guide, pad)
+    if C.shape[:2] != guide.shape:
+        raise ValueError(f"cost volume {C.shape[:2]} does not match the padded image {guide.shape}")
     S = aggregate(C, guide, p.P1, p.P2, p.paths, p.tau, p.q)
     dL = wta_subpixel(S)
     dR = right_wta(S)
@@ -365,6 +389,9 @@ def sgm_from_cost(C: np.ndarray, guide: np.ndarray, p: SGMParams) -> SGMOutput:
         valid = lr_check(dL, dR, np.float32(p.lr_thresh))
     else:
         valid = np.ones(dL.shape, bool)
+    if pad:
+        dL = np.ascontiguousarray(dL[:, pad:])
+        valid = np.ascontiguousarray(valid[:, pad:])
     return SGMOutput(disp=fill_background(dL, valid), raw=dL, valid=valid)
 
 
@@ -374,8 +401,10 @@ def census_sgm(
     ndisp: int,
     p: SGMParams | None = None,
     census_window: tuple[int, int] = (7, 9),
+    pad: int | None = None,
 ) -> SGMOutput:
-    """Full classical pipeline: census cost + SGM."""
+    """Full classical pipeline: census cost + SGM, padded by ``ndisp`` unless ``pad`` is given."""
     p = p or SGMParams()
-    C = census_cost(left, right, ndisp, *census_window)
-    return sgm_from_cost(C, left, p)
+    pad = ndisp if pad is None else pad
+    C = census_cost(left, right, ndisp, *census_window, pad=pad)
+    return sgm_from_cost(C, left, p, pad=pad)

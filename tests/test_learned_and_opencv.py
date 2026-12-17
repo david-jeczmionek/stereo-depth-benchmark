@@ -247,3 +247,17 @@ def test_tinynet_predict_calls_the_network_and_returns_its_refined_output():
         out.shape == (45, 70) and out[0, 0] == 0.0 and out[1, 0] == seen["shape"][-1]
     )  # padded width, cropped output
     assert (out >= 0).all()  # the coarse output (-1) is not the one returned
+
+
+def test_mccnn_left_padding_replicates_the_first_column():
+    """With pad=k the features gain k columns on the left; away from the border they are unchanged."""
+    torch.manual_seed(0)
+    m = MCCNNFast().eval()
+    left, right = shifted_pair(h=30, w=50, d=4)
+    cpu, k, r = torch.device("cpu"), 12, MCCNNFast().radius
+    f, fp = image_features(m, left, cpu), image_features(m, left, cpu, pad=k)
+    assert fp.shape == (f.shape[0], 30, 50 + k)
+    assert torch.allclose(fp[:, :, k + r :], f[:, :, r:], atol=1e-5)
+    assert torch.allclose(fp[:, :, : k - r], fp[:, :, :1].expand(-1, -1, k - r), atol=1e-5)
+    C = mccnn_cost(m, left, right, 8, cpu, pad=k)
+    assert C.shape == (30, 50 + k, 8) and np.all(C[:, k:] <= 2.0 + 1e-5)

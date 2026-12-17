@@ -289,9 +289,8 @@ def test_learned_methods_run_the_saved_networks(tmp_path):
         methods["tinynet"](pair), swapped, atol=1e-3
     )  # left and right are not interchangeable
     dev = methods["mccnn_sgm"].device
-    ref = sgm_from_cost(
-        mccnn_cost(mc.to(dev).eval(), left, right, 16, dev), left, SGMParams(P1=0.3, P2=4.0)
-    ).disp
+    C = mccnn_cost(mc.to(dev).eval(), left, right, 16, dev, pad=16)  # padded by ndisp
+    ref = sgm_from_cost(C, left, SGMParams(P1=0.3, P2=4.0), pad=16).disp
     assert np.allclose(methods["mccnn_sgm"](pair), ref, atol=1e-3)
     assert json.dumps(methods["mccnn_sgm"].info)  # parameters are recorded for the summary
 
@@ -308,3 +307,26 @@ def test_tinynet_predict_depends_on_the_weights():
     torch.manual_seed(1)
     b = predict(TinyStereoNet().eval(), left, right, cpu)
     assert np.abs(a - b).mean() > 1e-3
+
+
+def test_census_methods_pad_the_left_border_like_opencv(tmp_path):
+    """The census SGM rows of the evaluation use the pipeline padded by ndisp, not the unpadded one."""
+    from stereobench.sgm import census_sgm
+
+    from .test_sgm import shifted_pair
+
+    write_params(tmp_path)
+    methods = {m.key: m for m in build_methods(tmp_path, tmp_path, list(CLASSICAL_KEYS))}
+    left, right = shifted_pair(h=40, w=96, d=12)
+    mask = np.ones(left.shape, bool)
+    pair = StereoPair(
+        "syn", "mb2014", "syn", left, right, np.full(left.shape, 12.0), mask, mask, 24
+    )
+    for key, p in [
+        ("census_sgm", SGMParams()),
+        ("census_sgm4", SGMParams(P1=6.0, paths=4)),
+        ("census_wta", SGMParams(paths=0)),
+    ]:
+        got = methods[key](pair)
+        assert np.array_equal(got, census_sgm(left, right, 24, p, pad=24).disp), key
+        assert not np.array_equal(got, census_sgm(left, right, 24, p, pad=0).disp), key

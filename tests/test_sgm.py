@@ -12,6 +12,7 @@ from stereobench.sgm import (
     census_transform,
     fill_background,
     lr_check,
+    pad_left,
     sgm_from_cost,
     wta_subpixel,
 )
@@ -222,3 +223,36 @@ def test_median_filter_removes_a_single_pixel_outlier():
     kept = sgm_from_cost(C, guide, SGMParams(paths=0, median=0, lr_thresh=0)).disp
     gone = sgm_from_cost(C, guide, SGMParams(paths=0, median=3, lr_thresh=0)).disp
     assert kept[4, 6] == pytest.approx(6.0) and gone[4, 6] == pytest.approx(2.0)
+
+
+def test_left_padding_is_the_pipeline_on_padded_images_cropped_before_filling():
+    """pad=k runs census, aggregation, WTA, median and LR check on the padded pair, crops, then fills."""
+    left, right = shifted_pair(h=40, w=90, d=9, seed=4)
+    p, k = SGMParams(), 24
+    padded = census_sgm(pad_left(left, k), pad_left(right, k), 24, p, pad=0)
+    out = census_sgm(left, right, 24, p)  # pad defaults to ndisp
+    assert out.disp.shape == left.shape
+    assert np.array_equal(out.raw, padded.raw[:, k:])
+    assert np.array_equal(out.valid, padded.valid[:, k:])
+    assert np.array_equal(out.disp, fill_background(out.raw, out.valid))
+    assert pad_left(left, 3)[:, :4].tolist() == np.repeat(left[:, :1], 4, axis=1).tolist()
+
+
+def test_left_padding_fixes_most_of_the_out_of_view_border():
+    """Pixels whose match lies left of the right image (x < d): without padding they can only
+    take disparities up to x, and many of those pass the LR check."""
+    d = 12
+    left, right = shifted_pair(h=60, w=160, d=d)
+    ok = {}
+    for pad in (0, 24):
+        out = census_sgm(left, right, 24, SGMParams(), pad=pad)
+        err = np.abs(out.disp - d)
+        assert (err[:, d + 4 :] < 0.5).mean() > 0.99  # the rest of the image is unaffected
+        ok[pad] = (err[:, :d] < 1.0).mean()
+    assert ok[0] < 0.3 and ok[24] > 0.5
+
+
+def test_sgm_from_cost_rejects_a_cost_volume_of_the_wrong_width():
+    C = census_cost(textured(20, 30), textured(20, 30, 1), 4)
+    with pytest.raises(ValueError, match="padded image"):
+        sgm_from_cost(C, textured(20, 30), SGMParams(), pad=4)

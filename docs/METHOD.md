@@ -65,7 +65,12 @@ divided by `q` across intensity steps of at least `tau` grey levels,
 winner-takes-all with a parabola fit for subpixel disparity, the right-view
 disparity read from the same aggregated volume along `x - d` (Hirschmueller
 2008, no second aggregation), 3 x 3 median filter, left-right check with a
-1 px threshold, background filling. P1, P2, q and tau are searched the same way
+1 px threshold, background filling. As for OpenCV, both images are padded on
+the left by `ndisp` copies of their first column: the cost volume, aggregation,
+WTA, median and left-right check run on the padded width, and the maps are
+cropped before the filling. Without it, a pixel whose true match lies left of
+the right image could only take a disparity up to its column and often passed
+the left-right check with it. P1, P2, q and tau are searched the same way
 (coarse grid, then coordinate descent), separately for 8 paths
 (`results/search_sgm.csv`) and 4 paths (`results/search_sgm4.csv`). The "WTA"
 rows run this pipeline with `paths = 0` and the 8-path parameters: only the
@@ -85,7 +90,8 @@ lighting-changed right image (`im1E`, `im1L`) of the Middlebury 2014 scenes.
 The checkpoint with the lowest validation bad-2.0 of raw WTA on the learned
 cost (no aggregation, median or left-right check) is kept; here that is the
 last one. At test time the network runs once over each full image and the cost
-volume goes into the same SGM as the census cost, with its own P1 / P2 searched
+volume (of the images padded on the left by `ndisp`, as above) goes into the
+same SGM as the census cost, with its own P1 / P2 searched
 on the validation scenes only (the network has seen the training scenes, so
 their cost is optimistic).
 

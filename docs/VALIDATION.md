@@ -35,6 +35,8 @@ Two stub pairs of different size with known per-column errors go through
   methods need are read.
 - With weight files present all eight methods are built, and the learned ones
   return what the stored network returns (left and right not swapped).
+- The census SGM, 4-path SGM and WTA rows (and MC-CNN + SGM) use the pipeline
+  padded by `ndisp`, not the unpadded one.
 
 ## Census and SGM on synthetic data (`tests/test_sgm.py`)
 
@@ -54,7 +56,12 @@ Two stub pairs of different size with known per-column errors go through
 - The 3 x 3 median removes a single-pixel outlier; with `median = 0` it
   stays.
 - Background filling rules, and an external cost volume plugged into the
-  same SGM.
+  same SGM (a volume of the wrong width for the padding is rejected).
+- Left padding by `ndisp`: the result equals the pipeline run on explicitly
+  padded images, cropped before the background filling. On a 12 px shift it
+  raises the share of correct pixels left of column 12 (whose match lies
+  outside the right image) from below 30 % to above 50 %, and leaves the
+  rest of the image unchanged.
 
 ## OpenCV SGBM (`tests/test_learned_and_opencv.py`)
 
@@ -76,7 +83,8 @@ Two stub pairs of different size with known per-column errors go through
 - The true shift of a textured pair is the cost minimum on most pixels even
   with random weights.
 - `patch` equals the receptive field of the convolutions.
-- Cost volume shape and invalid region.
+- Cost volume shape and invalid region; with left padding the features gain
+  that many columns, equal to the unpadded ones away from the border.
 - The patch sampler cuts out exactly the ground-truth match.
 
 ## TinyStereoNet (`tests/test_learned_and_opencv.py`, `tests/test_evaluate.py`)

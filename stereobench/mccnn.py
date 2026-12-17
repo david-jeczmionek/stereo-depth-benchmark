@@ -31,7 +31,7 @@ import torch.nn.functional as F
 from .datasets import StereoPair, load_split
 from .metrics import disparity_errors
 from .runtime import set_threads
-from .sgm import SGMParams, sgm_from_cost
+from .sgm import SGMOutput, SGMParams, sgm_from_cost
 
 INVALID_COST = 2.0  # maximum of 1 - cosine; used where x - d leaves the image
 
@@ -92,21 +92,34 @@ def normalize_image(img: np.ndarray) -> np.ndarray:
 
 
 @torch.no_grad()
-def image_features(model: MCCNNFast, img: np.ndarray, device: torch.device) -> torch.Tensor:
-    """Per-pixel features (F, H, W) of a grayscale image (reflect-padded to keep its size)."""
+def image_features(
+    model: MCCNNFast, img: np.ndarray, device: torch.device, pad: int = 0
+) -> torch.Tensor:
+    """Per-pixel features (F, H, W + pad) of a grayscale image (reflect-padded to keep its size).
+
+    ``pad`` replicates the first column of the normalised image that many times
+    on the left (the normalisation uses the unpadded image).
+    """
     r = model.radius
     x = torch.from_numpy(normalize_image(img))[None, None].to(device)
+    if pad > 0:
+        x = torch.cat([x[..., :1].expand(-1, -1, -1, pad), x], dim=3)
     x = F.pad(x, (r, r, r, r), mode="reflect")
-    return model(x)[0]  # (F, H, W)
+    return model(x)[0]  # (F, H, W + pad)
 
 
 @torch.no_grad()
 def mccnn_cost(
-    model: MCCNNFast, left: np.ndarray, right: np.ndarray, ndisp: int, device: torch.device
+    model: MCCNNFast,
+    left: np.ndarray,
+    right: np.ndarray,
+    ndisp: int,
+    device: torch.device,
+    pad: int = 0,
 ) -> np.ndarray:
-    """Cost volume (H, W, D) = 1 - cos(f_L(x), f_R(x - d))."""
-    fl = image_features(model, left, device)
-    fr = image_features(model, right, device)
+    """Cost volume (H, W + pad, D) = 1 - cos(f_L(x), f_R(x - d)), images padded on the left."""
+    fl = image_features(model, left, device, pad)
+    fr = image_features(model, right, device, pad)
     _, H, W = fl.shape
     C = torch.full((ndisp, H, W), INVALID_COST, device=device)
     for d in range(ndisp):
@@ -117,6 +130,19 @@ def mccnn_cost(
         else:
             C[d, :, d:] = 1.0 - (fl[:, :, d:] * fr[:, :, :-d]).sum(0)
     return C.permute(1, 2, 0).contiguous().cpu().numpy()
+
+
+def mccnn_sgm(
+    model: MCCNNFast,
+    left: np.ndarray,
+    right: np.ndarray,
+    ndisp: int,
+    device: torch.device,
+    p: SGMParams,
+) -> SGMOutput:
+    """SGM on the learned cost, both images padded on the left by ``ndisp`` like the census SGM."""
+    C = mccnn_cost(model, left, right, ndisp, device, pad=ndisp)
+    return sgm_from_cost(C, left, p, pad=ndisp)
 
 
 def load_model(path: Path, device: torch.device | None = None) -> tuple[MCCNNFast, torch.device]:
