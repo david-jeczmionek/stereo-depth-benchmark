@@ -160,7 +160,7 @@ cd stereo-depth-benchmark
 make venv        # creates .venv, installs requirements-lock.txt (about 1 min)
 make test        # unit tests; the 5 data tests are skipped until the data is present
 make lint        # ruff check and ruff format --check
-make data        # downloads about 1.3 GB from the official servers, unpacks, splits
+make data        # downloads about 1.3 GB (SHA-256 checked), unpacks, splits
 make eval train-fit vshift stats figures   # every table and figure, no training
 ```
 

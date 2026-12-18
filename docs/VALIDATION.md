@@ -133,6 +133,15 @@ Two stub pairs of different size with known per-column errors go through
 - The ETH3D search-range rule (smallest multiple of 16 that contains the
   largest disparity) on edge cases.
 
+## Download (`tests/test_download.py`)
+
+- Every archive in the download list has a SHA-256 (file names are unique).
+- With a fake server (no network): a download with the expected hash is
+  kept and skipped on the next run; a mismatch stops without retrying and
+  leaves neither the archive nor the `.part` file; a local copy of the right
+  size but different content is downloaded again; `main` passes each archive
+  its own hash.
+
 ## Paired statistics (`tests/test_stats.py`)
 
 - Exact sign-test values and exact sign-flip permutation values, by pair and
