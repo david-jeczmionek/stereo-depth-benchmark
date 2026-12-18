@@ -18,27 +18,27 @@ Middlebury MiddEval3-Q (15 pairs):
 
 | method | bad-2.0 noc | bad-2.0 all | D1 noc | D1 all | bad-1.0 noc | EPE noc | EPE all | ms / MP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (untuned) | 13.55 | 19.32 | 11.30 | 16.44 | 18.00 | 2.21 | 3.30 | 337 |
-| OpenCV SGBM | 14.46 | 20.00 | 11.99 | 16.92 | 19.30 | 2.24 | 3.22 | 294 |
-| Census WTA | 25.60 | 31.27 | 22.54 | 27.95 | 31.57 | 4.05 | 5.35 | 215 |
-| Census SGM (4 paths) | 12.45 | 19.10 | 10.14 | 16.43 | 17.46 | 1.84 | 3.45 | 670 |
-| Census SGM (8 paths) | 11.76 | 18.34 | 9.52 | 15.71 | 16.71 | 1.79 | 3.36 | 1375 |
-| MC-CNN WTA | 14.33 | 20.46 | 12.23 | 18.00 | 19.03 | 2.26 | 3.61 | 1114 |
-| MC-CNN + SGM | 8.95 | 15.50 | 6.98 | 13.09 | 13.60 | 1.38 | 2.93 | 2557 |
-| TinyStereoNet (end-to-end) | 44.91 | 48.91 | 31.81 | 36.36 | 65.95 | 3.96 | 4.70 | 244 |
+| OpenCV SGBM (untuned) | 13.55 | 19.32 | 11.30 | 16.44 | 18.00 | 2.21 | 3.30 | 256 |
+| OpenCV SGBM | 14.46 | 20.00 | 11.99 | 16.92 | 19.30 | 2.24 | 3.22 | 249 |
+| Census WTA | 25.60 | 31.27 | 22.54 | 27.95 | 31.57 | 4.05 | 5.35 | 152 |
+| Census SGM (4 paths) | 12.45 | 19.10 | 10.14 | 16.43 | 17.46 | 1.84 | 3.45 | 390 |
+| Census SGM (8 paths) | 11.76 | 18.34 | 9.52 | 15.71 | 16.71 | 1.79 | 3.36 | 661 |
+| MC-CNN WTA | 14.33 | 20.46 | 12.23 | 18.00 | 19.03 | 2.26 | 3.61 | 867 |
+| MC-CNN + SGM | 8.77 | 15.11 | 6.81 | 12.65 | 13.38 | 1.40 | 2.88 | 1439 |
+| TinyStereoNet (end-to-end) | 44.91 | 48.91 | 31.81 | 36.36 | 65.95 | 3.96 | 4.70 | 195 |
 
 ETH3D two-view (12 pairs):
 
 | method | bad-2.0 noc | bad-2.0 all | D1 noc | D1 all | bad-1.0 noc | EPE noc | EPE all | ms / MP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| OpenCV SGBM (untuned) | 9.62 | 9.83 | 8.27 | 8.44 | 15.02 | 2.78 | 2.83 | 278 |
-| OpenCV SGBM | 7.17 | 7.54 | 4.65 | 4.89 | 15.30 | 1.30 | 1.36 | 239 |
-| Census WTA | 38.83 | 39.31 | 34.40 | 34.89 | 48.06 | 4.70 | 4.90 | 165 |
-| Census SGM (4 paths) | 6.19 | 7.41 | 4.49 | 5.69 | 13.04 | 0.98 | 1.30 | 634 |
-| Census SGM (8 paths) | 4.82 | 6.02 | 3.43 | 4.61 | 11.09 | 0.82 | 1.15 | 1260 |
-| MC-CNN WTA | 26.70 | 27.31 | 24.04 | 24.67 | 32.57 | 3.74 | 3.93 | 1084 |
-| MC-CNN + SGM | 9.12 | 10.26 | 6.55 | 7.74 | 15.49 | 1.00 | 1.35 | 2382 |
-| TinyStereoNet (end-to-end) | 13.16 | 14.19 | 7.21 | 8.28 | 33.05 | 1.25 | 1.44 | 240 |
+| OpenCV SGBM (untuned) | 9.62 | 9.83 | 8.27 | 8.44 | 15.02 | 2.78 | 2.83 | 210 |
+| OpenCV SGBM | 7.17 | 7.54 | 4.65 | 4.89 | 15.30 | 1.30 | 1.36 | 203 |
+| Census WTA | 38.83 | 39.31 | 34.40 | 34.89 | 48.06 | 4.70 | 4.90 | 138 |
+| Census SGM (4 paths) | 6.19 | 7.41 | 4.49 | 5.69 | 13.04 | 0.98 | 1.30 | 340 |
+| Census SGM (8 paths) | 4.82 | 6.02 | 3.43 | 4.61 | 11.09 | 0.82 | 1.15 | 575 |
+| MC-CNN WTA | 26.70 | 27.31 | 24.04 | 24.67 | 32.57 | 3.74 | 3.93 | 818 |
+| MC-CNN + SGM | 6.32 | 7.46 | 4.25 | 5.40 | 11.86 | 0.77 | 1.12 | 1323 |
+| TinyStereoNet (end-to-end) | 13.16 | 14.19 | 7.21 | 8.28 | 33.05 | 1.25 | 1.44 | 197 |
 
 `all_test` in `results/test_summary.json` pools both datasets. The same
 metrics on the training scenes (OpenCV, census SGM, MC-CNN + SGM and
@@ -80,18 +80,18 @@ method has the lower error; both come from `results/test_paired.csv` (`python
 - **The learned cost helps on Middlebury.** Without aggregation its error is
   14.3 % against 25.6 % for census (lower on all 15 pairs; part of this gap is
   support size, since the network sees 11 x 11 patches and census a 7 x 9
-  window). After the same SGM it is 8.9 % against 11.8 %: lower on 13 of the
-  15 pairs, interval -4.7 to -1.1 points (-4.7 to -1.0 when MotorcycleE,
+  window). After the same SGM it is 8.8 % against 11.8 %: lower on 13 of the
+  15 pairs, interval -4.7 to -1.5 points (-4.7 to -1.3 when MotorcycleE,
   PianoL and PlaytableP are resampled together with their base scene). It is
   also lower than tuned OpenCV (14.5 %) on 14 of 15 pairs. Pixel-pooled D1 on
-  non-occluded pixels (KITTI devkit style) gives the same order: 7.02 / 9.77
+  non-occluded pixels (KITTI devkit style) gives the same order: 6.89 / 9.77
   / 11.92 % for MC-CNN, census SGM, OpenCV. Census SGM is lower than OpenCV on
   12 of 15 pairs, but that gap is not resolved (OpenCV minus census SGM: -0.5
   to +5.9 points; -0.7 to +5.9 by scene).
 - **The exposure and lighting variants show no extra robustness of the learned
-  cost.** It is lowest on them too (MotorcycleE 3.0 %, census SGM 3.7 %,
-  OpenCV 9.1 %; PianoL 16.6 %, 21.7 %, 36.1 %), but from Piano to PianoL its
-  error more than doubles (7.5 to 16.6 %), while census SGM's rises by a
+  cost.** It is lowest on them too (MotorcycleE 2.8 %, census SGM 3.7 %,
+  OpenCV 9.1 %; PianoL 16.0 %, 21.7 %, 36.1 %), but from Piano to PianoL its
+  error more than doubles (7.5 to 16.0 %), while census SGM's rises by a
   similar amount (13.1 to 21.7 %) and OpenCV's far more (13.6 to 36.1 %). On
   MotorcycleE neither the census nor the learned cost is worse than on
   Motorcycle; only OpenCV's cost degrades (6.1 to 9.1 %). That fits the costs:
@@ -100,22 +100,25 @@ method has the lower error; both come from `results/test_paired.csv` (`python
   learned cost normalises each image and was trained with gain jitter and the
   E/L variants.
 - **On ETH3D census SGM has the lowest error, and the learned cost does not
-  help.** MC-CNN + SGM has 9.1 % bad-2.0 against 4.8 % for census SGM and is
-  worse on 11 of the 12 pairs (interval +2.1 to +6.5 points). Tuned OpenCV
+  help.** MC-CNN + SGM has 6.3 % bad-2.0 against 4.8 % for census SGM and is
+  worse on 10 of the 12 pairs (interval +0.4 to +2.8 points); against tuned
+  OpenCV it is lower on 7 of 12 pairs, within the noise (-2.7 to +1.3). Tuned OpenCV
   (7.2 %) is behind census SGM on 9 of 12 pairs, and the interval excludes
   zero (OpenCV minus census SGM: +0.5 to +4.2 points), although on
   `electro_3l` (left image almost black) OpenCV is at 3.2 % while census SGM
-  and MC-CNN reach 7.4 % and 17.4 %. Without that pair the means are census
-  SGM 4.6 %, OpenCV 7.5 %, MC-CNN 8.4 %. On `electro_3s` OpenCV has 16.3 %
-  against 8.1 % and 18.6 %. On all pixels census SGM also has the lower D1
+  and MC-CNN reach 7.4 % and 11.9 %. Without that pair the means are census
+  SGM 4.6 %, OpenCV 7.5 %, MC-CNN 5.8 %. On `electro_3s` OpenCV has 16.3 %
+  against 8.1 % and 15.1 %. On all pixels census SGM also has the lower D1
   (4.6 vs 4.9 % for OpenCV, though OpenCV is lower on 7 of 12 pairs; OpenCV
   minus census SGM -1.1 to +2.0) and mean EPE (1.15 vs 1.36 px, interval
-  -0.59 to +1.41), both within the noise. Twelve pairs from three locations
+  -0.59 to +1.41), both within the noise; MC-CNN + SGM has the lowest mean
+  EPE on all pixels (1.12 px), within the noise of census SGM (-0.11 to +0.02
+  px). Twelve pairs from three locations
   are a small sample, and pairs from one location are correlated. The network
   saw only two ETH3D locations in training.
 - **Large disparities.** Between 80 and 140 px (quarter resolution; only
   Vintage and Jadeplant reach them) OpenCV's bad-2.0 is 21-52 % per 10 px bin,
-  own SGM 9-35 % and MC-CNN 13-23 %. These bins hold 4 % of the non-occluded
+  own SGM 9-35 % and MC-CNN 13-24 %. These bins hold 4 % of the non-occluded
   pixels, so they move the averages only a little.
 - **Occlusions and the left border.** OpenCV and the SGM-based methods get both
   images padded on the left by the disparity range, so a pixel whose true
@@ -125,10 +128,10 @@ method has the lower error; both come from `results/test_paired.csv` (`python
   too small disparity, which put census SGM behind OpenCV on most "all"
   metrics; the padding lowered their non-occluded errors too. Now bad-2.0 on
   all pixels (occluded included) is 20.0 % (OpenCV), 18.3 % (census SGM) and
-  15.5 % (MC-CNN) on Middlebury. MC-CNN + SGM has the lowest mean Middlebury
-  EPE on all pixels (2.93 px against 3.22 for OpenCV and 3.36 for census SGM),
-  below census SGM (interval -0.85 to -0.03 px) but not resolved against
-  OpenCV (-1.28 to +0.45 px, lower on 7 of 15 pairs); OpenCV and census SGM
+  15.1 % (MC-CNN) on Middlebury. MC-CNN + SGM has the lowest mean Middlebury
+  EPE on all pixels (2.88 px against 3.22 for OpenCV and 3.36 for census SGM),
+  below census SGM (interval -0.87 to -0.10 px) but not resolved against
+  OpenCV (-1.29 to +0.36 px, lower on 7 of 15 pairs); OpenCV and census SGM
   are within the noise of each other (-1.11 to +1.11 px). Some rows still go
   wrong at the border (MotorcycleE in the figure): a pixel at the very edge
   can pass the left-right check with a near-zero disparity, and the background
@@ -145,22 +148,22 @@ method has the lower error; both come from `results/test_paired.csv` (`python
   for 2,682 steps of a cosine schedule planned over 3,000 (the learning rate
   was at 3 % of its peak at the end), and its validation bad-2.0 was lowest at
   the last step (27.7 %, the kept checkpoint). On the test split it has 44.9 %
-  bad-2.0 on Middlebury (8.9-14.5 % for the SGM-based methods) and is wrong on
+  bad-2.0 on Middlebury (8.8-14.5 % for the SGM-based methods) and is wrong on
   73-100 % of the pixels in every 10 px bin above 80 px. It does not fit its
   own training scenes either: 33.6 % bad-2.0 on the 10 Middlebury training
-  pairs (EPE 2.9 px), against 7.1 % for census SGM and 5.9 % for MC-CNN + SGM,
-  and 9.5 % on the 12 ETH3D training pairs (2.5 % and 2.3 %;
+  pairs (EPE 2.9 px), against 7.1 % for census SGM and 5.4 % for MC-CNN + SGM,
+  and 9.5 % on the 12 ETH3D training pairs (2.5 % and 1.6 %;
   `results/train_summary.json`; the census SGM parameters were searched on
   these scenes and the MC-CNN network was trained on them, so their numbers
   are optimistic). So this run is limited by fitting (training length,
   architecture), and it cannot say whether 22 training pairs are too few. On
   ETH3D, with small disparities, it is closer: its EPE all (1.44 px) is within
-  the noise of OpenCV and MC-CNN + SGM, though above census SGM's 1.15 px
-  (interval +0.15 to +0.44 px), and its D1 all (8.3 %) within that of MC-CNN +
-  SGM, though above OpenCV's 4.9 % and census SGM's 4.6 % (intervals +0.2 to
-  +6.9 and +0.7 to +7.0 points). Its maps are imprecise, with 33.0 % of
-  non-occluded pixels off by more than 1 px against 11.1-15.5 % for OpenCV,
-  census SGM and MC-CNN + SGM
+  the noise of OpenCV, though above census SGM's 1.15 px and MC-CNN + SGM's
+  1.12 px (intervals +0.15 to +0.44 and +0.19 to +0.47 px), and its D1 all
+  (8.3 %) is above OpenCV's 4.9 %, census SGM's 4.6 % and MC-CNN + SGM's 5.4 %
+  (intervals +0.2 to +6.9, +0.7 to +7.0 and +0.1 to +6.0 points). Its maps are
+  imprecise, with 33.0 % of non-occluded pixels off by more than 1 px against
+  11.1-15.3 % for OpenCV, census SGM and MC-CNN + SGM
   (each lower on all 12 pairs). The learned *matching cost* pays off on
   Middlebury (not on ETH3D); the learned full pipeline does not, and synthetic
   pre-training (Scene Flow, Mayer et al. 2016), the usual remedy, was not part
@@ -175,7 +178,7 @@ an average residual vertical disparity of 0.04-0.32 px and a maximum of up to
 1.3 px (Pipes); the per-pair values, written by `make data`, are in
 `results/middeval3_rectification.json`. On the one scene that is in the test
 set both ways, bad-2.0 noc for Playtable against PlaytableP is 20.47 vs 8.41 %
-for census SGM, 9.91 vs 6.25 % for MC-CNN + SGM, 7.95 vs 7.08 % for OpenCV
+for census SGM, 10.18 vs 6.02 % for MC-CNN + SGM, 7.95 vs 7.08 % for OpenCV
 and 49.58 vs 36.68 % for TinyStereoNet; only census SGM's error more than
 doubles. Training and searching on the `-imperfect` versions, or a
 vertical-shift augmentation, was not tried.
@@ -190,7 +193,7 @@ pair in `results/vshift_sensitivity.csv`):
 |---|---:|---:|---:|---:|---:|
 | OpenCV SGBM | 9.98 | 10.27 (+0.28) | 12.97 (+2.98) | 27.07 (+17.09) | 24.68 (+14.70) |
 | Census SGM (8 paths) | 6.87 | 8.06 (+1.19) | 16.97 (+10.10) | 28.41 (+21.54) | 27.85 (+20.98) |
-| MC-CNN + SGM | 6.10 | 6.73 (+0.63) | 11.37 (+5.27) | 22.48 (+16.37) | 21.38 (+15.28) |
+| MC-CNN + SGM | 5.70 | 6.27 (+0.57) | 10.97 (+5.27) | 21.60 (+15.90) | 20.89 (+15.19) |
 | TinyStereoNet (end-to-end) | 43.20 | 46.05 (+2.85) | 47.62 (+4.41) | 53.13 (+9.92) | 50.24 (+7.03) |
 
 A half-row shift costs census SGM 10.1 points, MC-CNN + SGM 5.3 and OpenCV

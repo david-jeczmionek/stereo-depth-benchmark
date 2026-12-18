@@ -1,13 +1,13 @@
 rectification,method_a,method_b,n_pairs,mean_a,mean_b,mean_diff,a_lower,b_lower,pair_diffs
 perfect,sgbm,census_sgm,3,9.9850,6.8729,3.1121,1,2,ArtL +8.00; PlaytableP -1.33; Teddy +2.67
 imperfect,sgbm,census_sgm,12,15.5832,12.9879,2.5953,2,10,Adirondack +2.46; Jadeplant +14.46; Motorcycle +2.04; MotorcycleE +5.44; Piano +0.58; PianoL +14.37; Pipes +3.16; Playroom +0.92; Playtable -12.51; Recycle +0.92; Shelves -3.05; Vintage +2.37
-perfect,sgbm,mccnn_sgm,3,9.9850,6.1036,3.8814,0,3,ArtL +8.63; PlaytableP +0.84; Teddy +2.18
-imperfect,sgbm,mccnn_sgm,12,15.5832,9.6568,5.9264,1,11,Adirondack +3.69; Jadeplant +12.86; Motorcycle +2.91; MotorcycleE +6.12; Piano +6.17; PianoL +19.45; Pipes +5.02; Playroom +1.95; Playtable -1.96; Recycle +1.06; Shelves +0.75; Vintage +13.09
+perfect,sgbm,mccnn_sgm,3,9.9850,5.7028,4.2822,0,3,ArtL +9.27; PlaytableP +1.07; Teddy +2.51
+imperfect,sgbm,mccnn_sgm,12,15.5832,9.5349,6.0482,1,11,Adirondack +3.63; Jadeplant +13.06; Motorcycle +3.08; MotorcycleE +6.28; Piano +6.13; PianoL +20.08; Pipes +5.36; Playroom +2.63; Playtable -2.23; Recycle +1.75; Shelves +0.99; Vintage +11.80
 perfect,sgbm,tinynet,3,9.9850,43.2026,-33.2176,3,0,ArtL -45.26; PlaytableP -29.60; Teddy -24.80
 imperfect,sgbm,tinynet,12,15.5832,45.3428,-29.7596,12,0,Adirondack -32.03; Jadeplant -45.09; Motorcycle -24.62; MotorcycleE -21.33; Piano -32.28; PianoL -17.11; Pipes -36.36; Playroom -36.08; Playtable -41.63; Recycle -25.71; Shelves -18.26; Vintage -26.61
-perfect,census_sgm,mccnn_sgm,3,6.8729,6.1036,0.7693,1,2,ArtL +0.63; PlaytableP +2.17; Teddy -0.49
-imperfect,census_sgm,mccnn_sgm,12,12.9879,9.6568,3.3311,1,11,Adirondack +1.23; Jadeplant -1.60; Motorcycle +0.87; MotorcycleE +0.68; Piano +5.59; PianoL +5.09; Pipes +1.85; Playroom +1.04; Playtable +10.55; Recycle +0.14; Shelves +3.80; Vintage +10.72
+perfect,census_sgm,mccnn_sgm,3,6.8729,5.7028,1.1701,1,2,ArtL +1.27; PlaytableP +2.40; Teddy -0.15
+imperfect,census_sgm,mccnn_sgm,12,12.9879,9.5349,3.4530,1,11,Adirondack +1.17; Jadeplant -1.40; Motorcycle +1.04; MotorcycleE +0.84; Piano +5.56; PianoL +5.72; Pipes +2.20; Playroom +1.71; Playtable +10.28; Recycle +0.83; Shelves +4.05; Vintage +9.44
 perfect,census_sgm,tinynet,3,6.8729,43.2026,-36.3298,3,0,ArtL -53.26; PlaytableP -28.27; Teddy -27.46
 imperfect,census_sgm,tinynet,12,12.9879,45.3428,-32.3549,12,0,Adirondack -34.49; Jadeplant -59.55; Motorcycle -26.65; MotorcycleE -26.77; Piano -32.85; PianoL -31.48; Pipes -39.52; Playroom -37.00; Playtable -29.12; Recycle -26.63; Shelves -15.21; Vintage -28.98
-perfect,mccnn_sgm,tinynet,3,6.1036,43.2026,-37.0990,3,0,ArtL -53.89; PlaytableP -30.43; Teddy -26.98
-imperfect,mccnn_sgm,tinynet,12,9.6568,45.3428,-35.6860,12,0,Adirondack -35.72; Jadeplant -57.96; Motorcycle -27.53; MotorcycleE -27.45; Piano -38.45; PianoL -36.56; Pipes -41.38; Playroom -38.03; Playtable -39.67; Recycle -26.77; Shelves -19.01; Vintage -39.70
+perfect,mccnn_sgm,tinynet,3,5.7028,43.2026,-37.4999,3,0,ArtL -54.53; PlaytableP -30.66; Teddy -27.31
+imperfect,mccnn_sgm,tinynet,12,9.5349,45.3428,-35.8079,12,0,Adirondack -35.66; Jadeplant -58.16; Motorcycle -27.70; MotorcycleE -27.61; Piano -38.41; PianoL -37.19; Pipes -41.73; Playroom -38.71; Playtable -39.40; Recycle -27.46; Shelves -19.26; Vintage -38.42

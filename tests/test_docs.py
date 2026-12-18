@@ -363,6 +363,13 @@ def test_results_md_prose_numbers():
     assert all(float(a) <= float(b) for a, b in zip(me[:2], mo[:2], strict=True))
     _check(t, f"only OpenCV's cost degrades ({mo[2]} to {me[2]} %)")
     e = _contrast(ETH, "mccnn_sgm", "census_sgm")
+    mo = _contrast(ETH, "mccnn_sgm", "sgbm")
+    assert e[0] > 0 and _includes_zero(mo)
+    _check(
+        t,
+        f"against tuned OpenCV it is lower on {mo[2]} of {mo[3]} pairs, within the noise "
+        f"({_iv(mo)})",
+    )
     _check(
         t,
         f"MC-CNN + SGM has {_f1(_m(ETH, 'mccnn_sgm'))} % bad-2.0 against "
@@ -394,6 +401,15 @@ def test_results_md_prose_numbers():
     assert _includes_zero(d1) and _includes_zero(ep)
     for metric in ("d1", "epe"):
         assert _m(ETH, "census_sgm", "all", metric) < _m(ETH, "sgbm", "all", metric)
+    assert min(RESULTS[ETH], key=lambda k: _m(ETH, k, "all", "epe")) == "mccnn_sgm"
+    me = _contrast(ETH, "mccnn_sgm", "census_sgm", "epe", "all")
+    assert _includes_zero(me)
+    _check(
+        t,
+        f"MC-CNN + SGM has the lowest mean EPE on all pixels "
+        f"({_m(ETH, 'mccnn_sgm', 'all', 'epe'):.2f} px), within the noise of census SGM "
+        f"({_iv(me, 2)} px)",
+    )
     _check(
         t,
         f"On all pixels census SGM also has the lower D1 ({_f1(_m(ETH, 'census_sgm', 'all', 'd1'))} "
@@ -481,21 +497,20 @@ def test_results_md_prose_numbers():
         f"{tr[(ETH, 'tinynet')]} % on the 12 ETH3D training pairs ({tr[(ETH, 'census_sgm')]} % and "
         f"{tr[(ETH, 'mccnn_sgm')]} %",
     )
-    for k in ("sgbm", "mccnn_sgm"):
-        assert _includes_zero(_contrast(ETH, "tinynet", k, "epe", "all"))
-    assert _includes_zero(_contrast(ETH, "tinynet", "mccnn_sgm", "d1", "all"))
-    te = _contrast(ETH, "tinynet", "census_sgm", "epe", "all")
-    td = _contrast(ETH, "tinynet", "sgbm", "d1", "all")
-    tc = _contrast(ETH, "tinynet", "census_sgm", "d1", "all")
-    assert te[0] > 0 and td[0] > 0 and tc[0] > 0
+    assert _includes_zero(_contrast(ETH, "tinynet", "sgbm", "epe", "all"))
+    te = {k: _contrast(ETH, "tinynet", k, "epe", "all") for k in ("census_sgm", "mccnn_sgm")}
+    td = {k: _contrast(ETH, "tinynet", k, "d1", "all") for k in ("sgbm", "census_sgm", "mccnn_sgm")}
+    assert all(c[0] > 0 for c in [*te.values(), *td.values()])
     _check(
         t,
-        f"its EPE all ({_m(ETH, 'tinynet', 'all', 'epe'):.2f} px) is within the noise of OpenCV "
-        f"and MC-CNN + SGM, though above census SGM's {_m(ETH, 'census_sgm', 'all', 'epe'):.2f} px "
-        f"(interval {_iv(te, 2)} px), and its D1 all ({_f1(_m(ETH, 'tinynet', 'all', 'd1'))} %) "
-        f"within that of MC-CNN + SGM, though above OpenCV's {_f1(_m(ETH, 'sgbm', 'all', 'd1'))} % "
-        f"and census SGM's {_f1(_m(ETH, 'census_sgm', 'all', 'd1'))} % (intervals {_iv(td)} and "
-        f"{_iv(tc)} points)",
+        f"its EPE all ({_m(ETH, 'tinynet', 'all', 'epe'):.2f} px) is within the noise of OpenCV, "
+        f"though above census SGM's {_m(ETH, 'census_sgm', 'all', 'epe'):.2f} px and MC-CNN + SGM's "
+        f"{_m(ETH, 'mccnn_sgm', 'all', 'epe'):.2f} px (intervals {_iv(te['census_sgm'], 2)} and "
+        f"{_iv(te['mccnn_sgm'], 2)} px), and its D1 all ({_f1(_m(ETH, 'tinynet', 'all', 'd1'))} %) "
+        f"is above OpenCV's {_f1(_m(ETH, 'sgbm', 'all', 'd1'))} %, census SGM's "
+        f"{_f1(_m(ETH, 'census_sgm', 'all', 'd1'))} % and MC-CNN + SGM's "
+        f"{_f1(_m(ETH, 'mccnn_sgm', 'all', 'd1'))} % (intervals {_iv(td['sgbm'])}, "
+        f"{_iv(td['census_sgm'])} and {_iv(td['mccnn_sgm'])} points)",
     )
     b1 = [_m(ETH, k, "noc", "bad1") for k in ("sgbm", "census_sgm", "mccnn_sgm")]
     for k in ("sgbm", "census_sgm", "mccnn_sgm"):
