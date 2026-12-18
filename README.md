@@ -12,16 +12,16 @@ training pairs at quarter resolution and 12 ETH3D two-view pairs) that no
 method or parameter choice has seen.
 
 In short: on Middlebury the learned MC-CNN cost with SGM has the fewest
-outliers (lower than census SGM on 14 of 15 pairs). On ETH3D census SGM has
-the lowest mean and is clearly ahead of MC-CNN + SGM, but 12 test pairs from 3
-locations do not separate it from tuned OpenCV. The tiny end-to-end network is
-far behind on Middlebury and does not fit its own training scenes either.
+outliers (lower than census SGM on 13 of 15 pairs). On ETH3D census SGM has
+the lowest error, ahead of both tuned OpenCV and MC-CNN + SGM, though 12 test
+pairs from 3 locations are a small sample. The tiny end-to-end network is far
+behind on Middlebury and does not fit its own training scenes either.
 
 | method (test split) | Middlebury bad-2.0 noc | Middlebury D1 all | ETH3D bad-2.0 noc | ETH3D D1 all | EPE all, Middlebury / ETH3D (px) |
 |---|---:|---:|---:|---:|---:|
 | OpenCV SGBM (tuned) | 14.46 | 16.92 | 7.17 | 4.89 | 3.22 / 1.36 |
-| Census SGM (8 paths) | 12.67 | 18.00 | 5.46 | 5.99 | 4.26 / 1.42 |
-| MC-CNN + SGM | **9.49** | 15.08 | 9.46 | 8.70 | 3.70 / 1.54 |
+| Census SGM (8 paths) | 11.76 | 15.71 | **4.82** | 4.61 | 3.36 / 1.15 |
+| MC-CNN + SGM | **8.95** | **13.09** | 9.12 | 7.74 | 2.93 / 1.35 |
 | TinyStereoNet (end-to-end, undertrained: 2,682 of 3,000 steps) | 44.91 | 36.36 | 13.16 | 8.28 | 4.70 / 1.44 |
 
 Percent of pixels, image-averaged; Middlebury errors are in quarter-resolution
@@ -30,8 +30,8 @@ schedule (the time limit of the run that produced the committed weights), and
 it underfits its own training scenes, so its row is a lower bound for this
 architecture, not a finished result. A **bold** value is the lowest in its column and clearly ahead: against every
 other method in the table, the paired 95 % bootstrap interval of the
-difference excludes zero (`results/test_paired.csv`). Only the Middlebury
-bad-2.0 column has one. Raw numbers: `results/test_summary.json` and
+difference excludes zero (`results/test_paired.csv`). The ETH3D D1 all and
+the EPE columns have none. Raw numbers: `results/test_summary.json` and
 `results/test_per_image.csv`; all eight methods and more metrics:
 [docs/RESULTS.md](docs/RESULTS.md). Speed is not compared (see Limitations).
 KITTI 2015 is supported (`make kitti`) but was not run, because its download
@@ -42,8 +42,8 @@ needs a registration.
 *Two Middlebury test pairs. Top: left image, ground truth and each method's
 disparity on one colour scale. Bottom: occlusion mask and error classes for
 every pixel with ground truth; panel titles give bad-2.0 on non-occluded / all
-pixels. The orange strip at the left border of the SGM maps is mostly occluded
-ground truth.*
+pixels. The orange streaks at the left border of the SGM maps of MotorcycleE
+lie mostly on occluded ground truth whose match is outside the right image.*
 
 ![disparity maps and error maps, ETH3D](docs/images/examples_eth3d.png)
 
@@ -66,24 +66,24 @@ search) is in [docs/RESULTS.md](docs/RESULTS.md#discussion).
 
 - **Aggregation does most of the work.** Census winner-takes-all is wrong on
   25.6 % (Middlebury) and 38.8 % (ETH3D) of non-occluded pixels, the same cost
-  after 8-path SGM on 12.7 % and 5.5 %, lower on all 27 pairs.
-- **The learned cost helps on Middlebury only.** MC-CNN + SGM has 9.5 % against
-  12.7 % for census SGM, lower on 14 of 15 pairs (interval -5.1 to -1.6
-  points; -5.0 to -1.4 resampling whole scenes), and is lower than tuned
+  after 8-path SGM on 11.8 % and 4.8 %, lower on all 27 pairs.
+- **The learned cost helps on Middlebury only.** MC-CNN + SGM has 8.9 % against
+  11.8 % for census SGM, lower on 13 of 15 pairs (interval -4.7 to -1.1
+  points; -4.7 to -1.0 resampling whole scenes), and is lower than tuned
   OpenCV (14.5 %) on 14 of 15. On ETH3D it is worse than census SGM on 11 of
-  12 pairs (9.5 % against 5.5 %, interval +1.9 to +6.2).
-- **On ETH3D census SGM and OpenCV cannot be ranked.** Census SGM has the
-  lowest mean (5.5 % against 7.2 % for tuned OpenCV) and is lower on 9 of 12
-  pairs, but the interval of the gap includes zero (-0.1 to +3.4), and OpenCV
-  is far better on `electro_3l` (3.2 % against 7.9 %).
+  12 pairs (9.1 % against 4.8 %, interval +2.1 to +6.5).
+- **On ETH3D census SGM is ahead of tuned OpenCV.** Census SGM has 4.8 %
+  against 7.2 % and is lower on 9 of 12 pairs, and the interval of the gap
+  excludes zero (+0.5 to +4.2), although OpenCV is far better on `electro_3l`
+  (3.2 % against 7.4 %).
 - **Census SGM is the most sensitive to vertical misalignment.** Shifting the
   right image of the three perfectly rectified Middlebury test pairs down by
-  half a row raises its bad-2.0 by 10.3 points, against 5.3 for MC-CNN + SGM
+  half a row raises its bad-2.0 by 10.1 points, against 5.3 for MC-CNN + SGM
   and 3.0 for OpenCV (`make vshift`). 12 of the 15 Middlebury test pairs are
   imperfectly rectified.
 - **The end-to-end network is underfit.** It has 44.9 % bad-2.0 on Middlebury
-  against 9.5-14.5 % for the SGM-based methods, and 33.6 % on its own 10
-  Middlebury training pairs (census SGM 8.1 %, MC-CNN + SGM 6.4 %, both fitted
+  against 8.9-14.5 % for the SGM-based methods, and 33.6 % on its own 10
+  Middlebury training pairs (census SGM 7.1 %, MC-CNN + SGM 5.9 %, both fitted
   on these scenes too; `results/train_summary.json`). It ran 2,682 steps of a
   3,000-step cosine schedule, so this run cannot say whether 22 training pairs
   are too few.
@@ -111,10 +111,13 @@ disparity selection and refinement (Scharstein and Szeliski 2002):
 
 All methods see the same grayscale pair and the scene's disparity range
 (Middlebury calib files; 64 px for ETH3D, set from the train and val ground
-truth; TinyStereoNet always uses its 192 px training range). Pixels a method
-rejects are filled per row with the background neighbour, so every method is
-scored on exactly the same pixels. All parameters and both networks are fixed
-on train and val scenes only. Details: [docs/METHOD.md](docs/METHOD.md).
+truth; TinyStereoNet always uses its 192 px training range). OpenCV and the
+SGM-based methods get both images padded on the left by that range, so the
+pixels whose match lies outside the right image are treated alike. Pixels a
+method rejects are filled per row with the background neighbour, so every
+method is scored on exactly the same pixels. All parameters and both networks
+are fixed on train and val scenes only. Details:
+[docs/METHOD.md](docs/METHOD.md).
 
 ## Data and split
 
@@ -227,16 +230,16 @@ requirements.txt / requirements-lock.txt   lower bounds / exact versions of the 
   one outlier rate.
 - **Small test set.** 15 Middlebury pairs from 12 scenes and 12 ETH3D pairs
   from 3 locations (6 from `electro`). Paired intervals between the SGM-based
-  methods have half-widths of about 0.5-3.1 points on Middlebury and 1.3-2.4 on
+  methods have half-widths of about 0.4-3.2 points on Middlebury and 1.3-2.4 on
   ETH3D, and the ETH3D ones are optimistic because pairs from one location are
   correlated. Clearly resolved are the gain from aggregation, MC-CNN + SGM
-  ahead of census SGM and OpenCV on Middlebury, census SGM ahead of MC-CNN +
-  SGM on ETH3D, and TinyStereoNet's gap on Middlebury and in bad-1.0 on
-  ETH3D.
+  ahead of census SGM and OpenCV on Middlebury, census SGM ahead of OpenCV and
+  MC-CNN + SGM on ETH3D, and TinyStereoNet's gap on Middlebury and in bad-1.0
+  on ETH3D.
 - **Rectification mismatch.** Training and searches use the perfectly
   rectified 2014 scenes; 12 of the 15 Middlebury test pairs are imperfectly
   rectified (`results/middeval3_rectification.json`). On Playtable against
-  PlaytableP, census SGM has 21.32 against 9.18 % bad-2.0 noc; all four
+  PlaytableP, census SGM has 20.47 against 8.41 % bad-2.0 noc; all four
   methods and the vertical-shift test are in
   [docs/RESULTS.md](docs/RESULTS.md#rectification-and-search-ranges).
 - **Small training set, short schedule, one seed.** Both networks see 22 pairs
@@ -249,6 +252,10 @@ requirements.txt / requirements-lock.txt   lower bounds / exact versions of the 
   SGM; on the test split their ETH3D error fell and their Middlebury error
   rose ([docs/RESULTS.md](docs/RESULTS.md#rectification-and-search-ranges)).
   Per-dataset parameters were not tried.
+- **The SGM searches predate the left padding.** The census SGM and MC-CNN +
+  SGM penalties were searched before both images were padded on the left
+  like OpenCV's; the searches were not repeated, so a rerun can select
+  different values.
 - **Speed is not compared.** `results/test_summary.json` records the median
   ms per megapixel of one run on a shared Apple M3 Pro under a 3-thread cap,
   with OpenCV's MODE_HH on a single thread and the networks on the GPU. It was

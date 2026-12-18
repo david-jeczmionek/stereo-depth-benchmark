@@ -190,11 +190,11 @@ def test_bold_marks_the_resolved_columns():
         resolved = all(_contrast(ds, best, k, metric, region)[1] < 0 for k in keys if k != best)
         bold = [k for k, r in zip(keys, rows, strict=True) if r[j].startswith("**")]
         assert bold == ([best] if resolved else []), (ds, region, metric)
-        assert resolved == (j == 1)  # "Only the Middlebury bad-2.0 column has one."
+        assert resolved == (j != 4)  # "The ETH3D D1 all and the EPE columns have none."
     for ds in (MB, ETH):  # the EPE column has no bold value either
         best = min(keys, key=lambda k: _m(ds, k, "all", "epe"))
         assert not all(_contrast(ds, best, k, "epe", "all")[1] < 0 for k in keys if k != best)
-    _check(README, "Only the Middlebury bad-2.0 column has one.")
+    _check(README, "The ETH3D D1 all and the EPE columns have none.")
 
 
 def test_readme_prose_numbers():
@@ -221,19 +221,20 @@ def test_readme_prose_numbers():
         f"{o[2]} of {o[3]}.",
     )
     e = _contrast(ETH, "mccnn_sgm", "census_sgm")
+    assert e[0] > 0  # census SGM ahead of MC-CNN + SGM on ETH3D
     _check(
         t,
         f"worse than census SGM on {e[3] - e[2]} of {e[3]} pairs ({_f1(_m(ETH, 'mccnn_sgm'))} % "
         f"against {_f1(_m(ETH, 'census_sgm'))} %, interval {_iv(e)})",
     )
     s = _contrast(ETH, "sgbm", "census_sgm")
-    assert _includes_zero(s)
+    assert s[0] > 0
     _check(
         t,
-        f"Census SGM has the lowest mean ({_f1(_m(ETH, 'census_sgm'))} % against "
-        f"{_f1(_m(ETH, 'sgbm'))} % for tuned OpenCV) and is lower on {s[3] - s[2]} of {s[3]} "
-        f"pairs, but the interval of the gap includes zero ({_iv(s)}), and OpenCV is far better "
-        f"on `electro_3l` ({_f1(_img(ETH, 'electro_3l', 'sgbm'))} % against "
+        f"Census SGM has {_f1(_m(ETH, 'census_sgm'))} % against {_f1(_m(ETH, 'sgbm'))} % and is "
+        f"lower on {s[3] - s[2]} of {s[3]} pairs, and the interval of the gap excludes zero "
+        f"({_iv(s)}), although OpenCV is far better on `electro_3l` "
+        f"({_f1(_img(ETH, 'electro_3l', 'sgbm'))} % against "
         f"{_f1(_img(ETH, 'electro_3l', 'census_sgm'))} %)",
     )
     half = {k: VSHIFT[("dy_0.5", k)]["change_vs_none"] for k in ("sgbm", "census_sgm", "mccnn_sgm")}
@@ -296,7 +297,7 @@ def test_results_md_prose_numbers():
 
     _check(t, f"(4 paths: {pen(p4)}; 8 paths: {pen(p8)})")
     e, m = _contrast(ETH, "census_sgm", "census_sgm4"), _contrast(MB, "census_sgm", "census_sgm4")
-    assert _includes_zero(e) and _includes_zero(m)
+    assert e[1] < 0 and m[1] < 0  # "helps on both datasets"
     _check(
         t,
         f"ETH3D {_f1(_m(ETH, 'census_sgm4'))} to {_f1(_m(ETH, 'census_sgm'))} % (lower on {e[2]} "
@@ -305,7 +306,10 @@ def test_results_md_prose_numbers():
     )
     o4, o8 = p4["objective_mean_bad2_noc"], p8["objective_mean_bad2_noc"]
     assert o4 < o8
-    _check(t, f"({o4:.2f} against {o8:.2f} %, `results/search_sgm4.csv`")
+    _check(
+        t,
+        f"the 4-path optimum was slightly lower on the train+val pairs ({o4:.2f} against {o8:.2f} %",
+    )
     for ds in (MB, ETH):
         ratio = (
             RESULTS[ds]["census_sgm4"]["noc"]["runtime_ms_per_mpix_median"]
@@ -369,11 +373,11 @@ def test_results_md_prose_numbers():
         f"{e[3]} pairs (interval {_iv(e)} points)",
     )
     s = _contrast(ETH, "sgbm", "census_sgm")
-    assert _includes_zero(s)
+    assert s[0] > 0
     _check(
         t,
         f"Tuned OpenCV ({_f1(_m(ETH, 'sgbm'))} %) is behind census SGM on {s[3] - s[2]} of {s[3]} "
-        f"pairs, but the interval includes zero (OpenCV minus census SGM: {_iv(s)} points)",
+        f"pairs, and the interval excludes zero (OpenCV minus census SGM: {_iv(s)} points)",
     )
     for pair, phrase in (
         ("electro_3l", "OpenCV is at {} % while census SGM and MC-CNN reach {} % and {} %"),
@@ -391,13 +395,15 @@ def test_results_md_prose_numbers():
     d1 = _contrast(ETH, "sgbm", "census_sgm", "d1", "all")
     ep = _contrast(ETH, "sgbm", "census_sgm", "epe", "all")
     assert _includes_zero(d1) and _includes_zero(ep)
+    for metric in ("d1", "epe"):
+        assert _m(ETH, "census_sgm", "all", metric) < _m(ETH, "sgbm", "all", metric)
     _check(
         t,
-        f"OpenCV's lower D1 all ({_f1(_m(ETH, 'sgbm', 'all', 'd1'))} vs "
-        f"{_f1(_m(ETH, 'census_sgm', 'all', 'd1'))} % for census SGM, lower on {d1[2]} of "
-        f"{d1[3]} pairs) is within the noise (interval {_iv(d1)}), and so is its mean EPE on all "
-        f"pixels ({_m(ETH, 'sgbm', 'all', 'epe'):.2f} vs {_m(ETH, 'census_sgm', 'all', 'epe'):.2f} "
-        f"px, interval {_iv(ep, 2)})",
+        f"On all pixels census SGM also has the lower D1 ({_f1(_m(ETH, 'census_sgm', 'all', 'd1'))} "
+        f"vs {_f1(_m(ETH, 'sgbm', 'all', 'd1'))} % for OpenCV, though OpenCV is lower on {d1[2]} of "
+        f"{d1[3]} pairs; OpenCV minus census SGM {_iv(d1)}) and mean EPE "
+        f"({_m(ETH, 'census_sgm', 'all', 'epe'):.2f} vs {_m(ETH, 'sgbm', 'all', 'epe'):.2f} px, "
+        f"interval {_iv(ep, 2)}), both within the noise",
     )
     big = {
         k: [float(r["bad2_rate"]) for r in _bins(MB, k, 80, 140)]
@@ -413,19 +419,23 @@ def test_results_md_prose_numbers():
         f"These bins hold {100 * share:.0f} % of the non-occluded pixels",
     )
     ball = [_f1(_m(MB, k, "all")) for k in ("sgbm", "census_sgm", "mccnn_sgm")]
-    assert _m(MB, "census_sgm", "all") > _m(MB, "sgbm", "all")
-    _check(
-        t, f"bad-2.0 all is {ball[0]} % (OpenCV), {ball[1]} % (census SGM) and {ball[2]} % (MC-CNN)"
-    )
-    assert min(RESULTS[MB], key=lambda k: _m(MB, k, "all", "epe")) == "sgbm"
-    ea = _contrast(MB, "sgbm", "census_sgm", "epe", "all")
-    assert _includes_zero(ea)
-    others = [_m(MB, k, "all", "epe") for k in ("census_sgm4", "census_sgm", "mccnn_sgm")]
     _check(
         t,
-        f"Middlebury EPE on all pixels ({_m(MB, 'sgbm', 'all', 'epe'):.2f} px against "
-        f"{_range(others, '{:.2f}')}), lower than census SGM on {ea[2]} of {ea[3]} pairs, but the "
-        f"interval of the mean gap includes zero ({_iv(ea)} px)",
+        f"all pixels (occluded included) is {ball[0]} % (OpenCV), {ball[1]} % (census SGM) and "
+        f"{ball[2]} % (MC-CNN) on Middlebury",
+    )
+    assert min(RESULTS[MB], key=lambda k: _m(MB, k, "all", "epe")) == "mccnn_sgm"
+    mc = _contrast(MB, "mccnn_sgm", "census_sgm", "epe", "all")
+    mo = _contrast(MB, "mccnn_sgm", "sgbm", "epe", "all")
+    oc = _contrast(MB, "sgbm", "census_sgm", "epe", "all")
+    assert mc[1] < 0 and _includes_zero(mo) and _includes_zero(oc)
+    _check(
+        t,
+        f"EPE on all pixels ({_m(MB, 'mccnn_sgm', 'all', 'epe'):.2f} px against "
+        f"{_m(MB, 'sgbm', 'all', 'epe'):.2f} for OpenCV and {_m(MB, 'census_sgm', 'all', 'epe'):.2f} "
+        f"for census SGM), below census SGM (interval {_iv(mc, 2)} px) but not resolved against "
+        f"OpenCV ({_iv(mo, 2)} px, lower on {mo[2]} of {mo[3]} pairs); OpenCV and census SGM are "
+        f"within the noise of each other ({_iv(oc, 2)} px)",
     )
     rows = _search("sgbm")
     rnd = min((r for r in rows if r["stage"] == "random"), key=lambda r: float(r["mean_bad2_noc"]))
@@ -474,18 +484,21 @@ def test_results_md_prose_numbers():
         f"{tr[(ETH, 'tinynet')]} % on the 12 ETH3D training pairs ({tr[(ETH, 'census_sgm')]} % and "
         f"{tr[(ETH, 'mccnn_sgm')]} %",
     )
-    for k in ("sgbm", "census_sgm", "mccnn_sgm"):
+    for k in ("sgbm", "mccnn_sgm"):
         assert _includes_zero(_contrast(ETH, "tinynet", k, "epe", "all"))
-    for k in ("census_sgm", "mccnn_sgm"):
-        assert _includes_zero(_contrast(ETH, "tinynet", k, "d1", "all"))
+    assert _includes_zero(_contrast(ETH, "tinynet", "mccnn_sgm", "d1", "all"))
+    te = _contrast(ETH, "tinynet", "census_sgm", "epe", "all")
     td = _contrast(ETH, "tinynet", "sgbm", "d1", "all")
-    assert td[0] > 0
+    tc = _contrast(ETH, "tinynet", "census_sgm", "d1", "all")
+    assert te[0] > 0 and td[0] > 0 and tc[0] > 0
     _check(
         t,
-        f"its EPE all ({_m(ETH, 'tinynet', 'all', 'epe'):.2f} px) is within the noise of the SGM "
-        f"methods, and its D1 all ({_f1(_m(ETH, 'tinynet', 'all', 'd1'))} %) within that of census "
-        f"SGM and MC-CNN + SGM, though above OpenCV's {_f1(_m(ETH, 'sgbm', 'all', 'd1'))} % "
-        f"(interval {_iv(td)} points)",
+        f"its EPE all ({_m(ETH, 'tinynet', 'all', 'epe'):.2f} px) is within the noise of OpenCV "
+        f"and MC-CNN + SGM, though above census SGM's {_m(ETH, 'census_sgm', 'all', 'epe'):.2f} px "
+        f"(interval {_iv(te, 2)} px), and its D1 all ({_f1(_m(ETH, 'tinynet', 'all', 'd1'))} %) "
+        f"within that of MC-CNN + SGM, though above OpenCV's {_f1(_m(ETH, 'sgbm', 'all', 'd1'))} % "
+        f"and census SGM's {_f1(_m(ETH, 'census_sgm', 'all', 'd1'))} % (intervals {_iv(td)} and "
+        f"{_iv(tc)} points)",
     )
     b1 = [_m(ETH, k, "noc", "bad1") for k in ("sgbm", "census_sgm", "mccnn_sgm")]
     for k in ("sgbm", "census_sgm", "mccnn_sgm"):
@@ -536,7 +549,7 @@ def test_results_md_prose_numbers():
     best = min(_search("sgm"), key=lambda r: float(r["mean_bad2_noc"]))
     _check(
         t,
-        f"the train+val error is {float(best['mean_bad2_eth3d_noc']):.2f} % on the 15 ETH3D pairs "
+        f"the train+val error was {float(best['mean_bad2_eth3d_noc']):.2f} % on the 15 ETH3D pairs "
         f"and {float(best['mean_bad2_mb2014_noc']):.2f} % on the 13 Middlebury 2014 pairs",
     )
     pairs = _params("sgm")["pairs"]
