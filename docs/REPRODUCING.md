@@ -44,7 +44,9 @@ searches of the committed results ran on a heavily loaded machine and were not
 timed; they score 209 (OpenCV), 104 (census SGM, 8 paths), 108 (4 paths) and
 148 (MC-CNN + SGM) settings, and the two census-SGM searches take longest. A `make data` that was
 interrupted is repaired by running it again (archives are checked member by
-member).
+member). Every archive is also checked against the SHA-256 of the copy the
+committed results were computed from (`SHA256` in `stereobench/download.py`);
+a mismatch stops the download with an error.
 
 ## KITTI 2015
 
