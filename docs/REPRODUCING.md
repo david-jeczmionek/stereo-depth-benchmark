@@ -41,8 +41,8 @@ so a retrained network follows the same schedule.
 Step times on a shared Apple M3 Pro (3 CPU threads plus the GPU): download about
 10 min, MC-CNN training 25 min, TinyStereoNet training 30 min. The parameter
 searches of the committed results ran on a heavily loaded machine and were not
-timed; they score 209 (OpenCV), 104 (census SGM, 8 paths), 108 (4 paths) and
-148 (MC-CNN + SGM) settings, and the two census-SGM searches take longest. A `make data` that was
+timed; they score 209 (OpenCV), 89 (census SGM, 8 paths), 148 (4 paths) and
+94 (MC-CNN + SGM) settings, and the two census-SGM searches take longest. A `make data` that was
 interrupted is repaired by running it again (archives are checked member by
 member). Every archive is also checked against the SHA-256 of the copy the
 committed results were computed from (`SHA256` in `stereobench/download.py`);

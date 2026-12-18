@@ -305,11 +305,8 @@ def test_results_md_prose_numbers():
         f"{_f1(_m(MB, 'census_sgm'))} % (lower on {m[2]} of {m[3]}, interval {_iv(m)})",
     )
     o4, o8 = p4["objective_mean_bad2_noc"], p8["objective_mean_bad2_noc"]
-    assert o4 < o8
-    _check(
-        t,
-        f"the 4-path optimum was slightly lower on the train+val pairs ({o4:.2f} against {o8:.2f} %",
-    )
+    assert o8 < o4
+    _check(t, f"the 8-path optimum is lower too ({o8:.2f} against {o4:.2f} %")
     for ds in (MB, ETH):
         ratio = (
             RESULTS[ds]["census_sgm4"]["noc"]["runtime_ms_per_mpix_median"]
@@ -549,7 +546,7 @@ def test_results_md_prose_numbers():
     best = min(_search("sgm"), key=lambda r: float(r["mean_bad2_noc"]))
     _check(
         t,
-        f"the train+val error was {float(best['mean_bad2_eth3d_noc']):.2f} % on the 15 ETH3D pairs "
+        f"the train+val error is {float(best['mean_bad2_eth3d_noc']):.2f} % on the 15 ETH3D pairs "
         f"and {float(best['mean_bad2_mb2014_noc']):.2f} % on the 13 Middlebury 2014 pairs",
     )
     pairs = _params("sgm")["pairs"]
@@ -557,8 +554,8 @@ def test_results_md_prose_numbers():
     mc = _params("mccnn")["params"]
     _check(
         t,
-        f"MC-CNN + SGM kept its optimum (P1 = {mc['P1']:g}, P2 = {mc['P2']:g}, tau = {mc['tau']:g}, "
-        f"q = {mc['q']})",
+        f"The MC-CNN + SGM optimum moved to P1 = {mc['P1']:g}, P2 = {mc['P2']:g}, "
+        f"tau = {mc['tau']:g}, q = {mc['q']}",
     )
 
 

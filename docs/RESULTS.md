@@ -74,10 +74,9 @@ method has the lower error; both come from `results/test_paired.csv` (`python
   going from 4 to 8 paths helps on both datasets, narrowly on ETH3D: ETH3D
   6.2 to 4.8 % (lower on 6 of 12 pairs, interval -2.8 to -0.1 points),
   Middlebury 12.5 to 11.8 % (lower on 14 of 15, interval -1.1 to -0.2). The
-  4-path SGM takes about half the run time (ms / MP column). In the searches,
-  which ran before the left padding was added (see below), the 4-path optimum
-  was slightly lower on the train+val pairs (5.22 against 5.28 %,
-  `results/search_sgm4.csv` and `results/search_sgm.csv`).
+  4-path SGM takes about half the run time (ms / MP column). On the train+val
+  pairs the 8-path optimum is lower too (4.59 against 4.81 %,
+  `results/search_sgm.csv` and `results/search_sgm4.csv`).
 - **The learned cost helps on Middlebury.** Without aggregation its error is
   14.3 % against 25.6 % for census (lower on all 15 pairs; part of this gap is
   support size, since the network sees 11 x 11 patches and census a 7 x 9
@@ -210,14 +209,15 @@ stopped because a round brought no gain, before the limit of six rounds. The
 wider ranges lowered the train+val objective of OpenCV and census SGM; on the
 test split both had a lower ETH3D and a higher Middlebury error than with the
 narrower search (compared before the left padding). At the census SGM
-optimum the train+val error was 2.65 % on the 15 ETH3D pairs and 8.33 % on
+optimum the train+val error is 2.26 % on the 15 ETH3D pairs and 7.27 % on
 the 13 Middlebury 2014 pairs (`results/search_sgm.csv`). One setting serves
-both datasets; per-dataset parameters were not tried. MC-CNN + SGM kept its
-optimum (P1 = 0.64, P2 = 10.24, tau = 5, q = 6).
+both datasets; per-dataset parameters were not tried.
 
-**Searches and the left padding.** The census SGM (4 and 8 paths) and MC-CNN +
-SGM searches ran before the left padding was added and were not repeated, so
-their parameters were chosen on the unpadded pipeline, and every objective in
-`results/search_*.csv` and `results/params/` is an unpadded one. `make search`
-and `make train` with the current code can select different values. The
-OpenCV search is not affected.
+**Searches and the left padding.** After the census and MC-CNN SGM got their
+left padding, their three searches were run again from scratch on the padded
+pipeline; the committed `results/search_*.csv` and `results/params/` are
+these reruns (the OpenCV search is not affected). Both census SGM searches
+returned the same optimum as before the padding, with fewer (8 paths) or
+more (4 paths) settings scored on the way. The MC-CNN + SGM optimum moved
+to P1 = 0.96, P2 = 10.24, tau = 10, q = 6 (its unpadded optimum and search
+are in commit b62ebd7).

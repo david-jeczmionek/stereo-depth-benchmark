@@ -8,7 +8,7 @@
     "median": 3,
     "lr_thresh": 1.0
   },
-  "objective_mean_bad2_noc": 5.221356419982135,
+  "objective_mean_bad2_noc": 4.81160415331585,
   "pairs": [
     "Backpack",
     "Bicycle1",
@@ -39,5 +39,5 @@
     "playground_3l",
     "playground_3s"
   ],
-  "n_configs": 108
+  "n_configs": 148
 }

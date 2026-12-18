@@ -189,7 +189,7 @@ download and training rows are from the run that produced the committed results
 | vertical-shift test (`results/vshift_*.csv`) | `make vshift` | 14 s | data |
 | all figures in `docs/images/` | `make figures` | about 5 min | `make eval` |
 | download, unpack, split | `make data` | about 10 min | 1.3 GB download |
-| parameter searches (SGBM, census SGM with 8 and 4 paths, MC-CNN + SGM) | `make search`, then the search line of `make train` | 209, 104, 108 and 148 settings (`results/search_*.csv`); not timed under a normal load, the census SGM searches take longest | data |
+| parameter searches (SGBM, census SGM with 8 and 4 paths, MC-CNN + SGM) | `make search`, then the search line of `make train` | 209, 89, 148 and 94 settings (`results/search_*.csv`); not timed under a normal load, the census SGM searches take longest | data |
 | retraining MC-CNN and TinyStereoNet | `make train` | 25 and 30 min on the GPU; many hours on CPU | data |
 | KITTI 2015 (not run) | `make kitti` | not measured | manual registration download |
 
@@ -252,10 +252,6 @@ requirements.txt / requirements-lock.txt   lower bounds / exact versions of the 
   SGM; on the test split their ETH3D error fell and their Middlebury error
   rose ([docs/RESULTS.md](docs/RESULTS.md#rectification-and-search-ranges)).
   Per-dataset parameters were not tried.
-- **The SGM searches predate the left padding.** The census SGM and MC-CNN +
-  SGM penalties were searched before both images were padded on the left
-  like OpenCV's; the searches were not repeated, so a rerun can select
-  different values.
 - **Speed is not compared.** `results/test_summary.json` records the median
   ms per megapixel of one run on a shared Apple M3 Pro under a 3-thread cap,
   with OpenCV's MODE_HH on a single thread and the networks on the GPU. It was

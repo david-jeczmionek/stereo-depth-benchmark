@@ -110,20 +110,43 @@ def test_committed_optima_are_inside_the_refine_ranges(name):
         assert not at_end or (key, params[key]) in HARD_ENDS, (name, key, params[key])
 
 
+def _same(a: str, b) -> bool:
+    return a == b if isinstance(b, str) else np.isclose(float(a), float(b))
+
+
 @pytest.mark.parametrize("name", ["sgbm", "sgm", "sgm4", "mccnn_sgm"])
 def test_committed_searches_stopped_after_a_round_without_gain(name):
-    """The last coordinate-descent round found nothing better, within the round limit."""
+    """Every valid one-parameter change of the committed optimum was scored and none was better.
+
+    That is what a final coordinate-descent round without gain leaves behind. Such a round can
+    add no rows (all its candidates were already scored), so the CSV need not show it.
+    """
     with open(ROOT / "results" / f"search_{name}.csv", newline="") as f:
         rows = list(csv.DictReader(f))
-    rounds = sorted(
-        int(r["stage"][len("refine") :]) for r in rows if r["stage"].startswith("refine")
-    )
-    best = min(rows, key=lambda r: float(r["mean_bad2_noc"]))
-    assert rounds[-1] <= se.MAX_ROUNDS
-    assert best["stage"] != f"refine{rounds[-1]}"
+    rounds = [int(r["stage"][len("refine") :]) for r in rows if r["stage"].startswith("refine")]
+    assert max(rounds) <= se.MAX_ROUNDS
     params = json.loads((ROOT / "results" / "params" / f"{name.split('_')[0]}.json").read_text())
+    best = min(rows, key=lambda r: float(r["mean_bad2_noc"]))
     assert float(best["mean_bad2_noc"]) == pytest.approx(params["objective_mean_bad2_noc"])
     assert len(rows) == params["n_configs"]
+    opt = params["params"]
+    assert all(_same(best[k], v) for k, v in opt.items())
+    if name == "sgbm":
+        space, valid = se.SGBM_REFINE_SPACE, lambda c: c["p1_mult"] < c["p2_mult"]
+    else:
+        space = se.sgm_refine_space(1 / 25 if name == "mccnn_sgm" else 1.0)
+        valid = lambda c: c["P1"] < c["P2"]  # noqa: E731
+    checked = 0
+    for key, values in space.items():
+        for v in values:
+            cand = {**opt, key: v}
+            if not valid(cand):
+                continue
+            match = [r for r in rows if all(_same(r[k], x) for k, x in cand.items())]
+            assert len(match) == 1, (name, key, v)
+            assert float(match[0]["mean_bad2_noc"]) >= params["objective_mean_bad2_noc"] - 1e-9
+            checked += 1
+    assert checked > 30
 
 
 def test_descent_skips_invalid_candidates_and_stops_without_gain():

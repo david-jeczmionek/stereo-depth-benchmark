@@ -115,7 +115,8 @@ Two stub pairs of different size with known per-column errors go through
   (block size 1, uniqueness, speckle window and speckle range 0, pre-filter cap
   127).
 - Each committed search stopped after a round without gain, within the round
-  limit, and its best row matches the parameter file.
+  limit: every valid one-parameter change of its optimum is in its CSV and
+  none scores lower. Its best row matches the parameter file.
 
 ## Loaders and split (`tests/test_datasets.py`, `tests/test_prepare.py`)
 

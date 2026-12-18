@@ -72,10 +72,8 @@ cropped before the filling. Without it, a pixel whose true match lies left of
 the right image could only take a disparity up to its column and often passed
 the left-right check with it. P1, P2, q and tau are searched the same way
 (coarse grid, then coordinate descent), separately for 8 paths
-(`results/search_sgm.csv`) and 4 paths (`results/search_sgm4.csv`); these
-searches, and the one for MC-CNN + SGM, ran before the left padding was added
-and were not repeated (see
-[RESULTS.md](RESULTS.md#rectification-and-search-ranges)). The "WTA"
+(`results/search_sgm.csv`) and 4 paths (`results/search_sgm4.csv`), on the
+padded pipeline. The "WTA"
 rows run this pipeline with `paths = 0` and the 8-path parameters: only the
 aggregation is skipped.
 
